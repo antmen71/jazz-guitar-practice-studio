@@ -6,12 +6,18 @@ Designed for serious daily jazz guitar workouts across all **12 keys**, combinin
 
 ---
 
-## ⬇️ Download for Windows (No Python Required — v1.2.0)
+## ⬇️ Download for Windows (No Python Required — v1.3.0)
 
-Download and run directly on **Windows 10 / Windows 11 (64-bit)** from [**GitHub Releases (v1.2.0)**](https://github.com/antmen71/jazz-guitar-practice-studio/releases/tag/v1.2.0):
+Download and run directly on **Windows 10 / Windows 11 (64-bit)** from [**GitHub Releases (v1.3.0)**](https://github.com/antmen71/jazz-guitar-practice-studio/releases/tag/v1.3.0):
 
-- 💿 **[JazzGuitarPracticeStudio_Setup_v1.2.0.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Setup_v1.2.0.exe)** — **Recommended Windows Installer** (creates Start Menu & optional Desktop shortcuts, English & Turkish setup wizard, clean uninstaller; stores user progress safely in `%LOCALAPPDATA%\JazzGuitarPracticeStudio`).
-- 🚀 **[JazzGuitarPracticeStudio_Portable_v1.2.0_win64.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Portable_v1.2.0_win64.exe)** — **Single-File Portable `.exe`** (no installation, zero external `_internal` DLL folder, immune to Windows 10 `.zip` Mark-of-the-Web blocking; also available wrapped as **[JazzGuitarPracticeStudio_Portable_v1.2.0_win64.zip](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Portable_v1.2.0_win64.zip)**).
+- 💿 **[JazzGuitarPracticeStudio_Setup_v1.3.0.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.3.0/JazzGuitarPracticeStudio_Setup_v1.3.0.exe)** — **Recommended Windows Installer** (creates Start Menu & optional Desktop shortcuts, English & Turkish setup wizard, clean uninstaller; stores user progress safely in `%LOCALAPPDATA%\JazzGuitarPracticeStudio`).
+- 🚀 **[JazzGuitarPracticeStudio_Portable_v1.3.0_win64.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.3.0/JazzGuitarPracticeStudio_Portable_v1.3.0_win64.exe)** — **Single-File Portable `.exe`** (no installation, zero external `_internal` DLL folder, immune to Windows 10 `.zip` Mark-of-the-Web blocking; also available wrapped as **[JazzGuitarPracticeStudio_Portable_v1.3.0_win64.zip](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.3.0/JazzGuitarPracticeStudio_Portable_v1.3.0_win64.zip)**).
+
+### What's New in v1.3.0
+- **Integrated Chromatic Guitar Tuner (`🎸 TUNER`):** Real-time YIN-FFT pitch & cents meter built directly inside the Auto-Judge panel.
+- **Collapsible & Reorderable `9:16` Rack Panels:** All 7 main panels start collapsed by default with crisp borders and `▲`/`▼` reordering in `9:16` portrait mode.
+- **1-Column `9:16` Roadmap Modal & Single-Line `NEXT BAR` Pill:** Clean vertical readability for OBS Reels/Shorts and portrait practice.
+- **Deterministic Auto-Judge Key Advance:** Fixes late-reply boundary race conditions when modulating through the 12-Key Circle.
 
 ### What's New in v1.2.1
 - **Dynamic Per-Chord Voicing & Inversion Readout:** Displays exact Drop structure (`Drop-2`, `Drop-3`, `5th-Str Dom9`, `6th-Str Dom13`), inversion (`Root Pos`, `2nd Inv`), low-to-high voice formula, and string set per bar on both the Fretboard badge and `BAR 1–4` cards.

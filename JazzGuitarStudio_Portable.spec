@@ -67,7 +67,7 @@ exe = EXE(
     a.binaries,
     a.datas,
     [],
-    name="JazzGuitarPracticeStudio_Portable_v1.2.1_win64",
+    name="JazzGuitarPracticeStudio_Portable_v1.3.0_win64",
     debug=False,
     bootloader_ignore_signals=False,
     strip=False,

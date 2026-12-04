@@ -17,7 +17,7 @@ from coach_assistant import (
     check_off_topic_guardrail,
 )
 
-APP_VERSION = "1.2.1"
+APP_VERSION = "1.3.0"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 EXE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
