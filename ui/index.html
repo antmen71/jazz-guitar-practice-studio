@@ -10,8 +10,8 @@
   <div class="app-shell">
 
     <!-- Top Studio Header (2-Tier Precision Rack Layout) -->
-    <header class="top-header">
-      <div class="header-top-tier">
+    <header id="top-header-panel" class="top-header panel-collapsible panel-collapsed">
+      <div class="header-top-tier panel-collapse-bar">
         <div class="brand-title-stack">
           <h1 id="header-mod-title" class="brand-title">Jazz Guitar Practice Studio</h1>
           <div id="header-mod-sub" class="brand-sub">Jody Fisher &amp; Berklee Guide-Tone Voice-Leading System</div>
@@ -19,11 +19,15 @@
 
         <div class="header-controls">
           <button class="btn-roadmap" onclick="toggleRoadmapModal()" title="View Full 8-Module Jazz Guitar Curriculum (R)">
-            🗺️ <span class="portrait-hide-sub">8-Module </span>Roadmap<span class="portrait-hide-sub"> (R)</span>
+            🗺️ <span class="portrait-hide-sub zoom-hide-sub">8-Module </span>Roadmap<span class="portrait-hide-sub"> (R)</span>
           </button>
 
           <button class="btn-ai-coach" onclick="toggleAiDrawer()" title="Ask the Context-Aware AI Jazz Guitar Coach (A)">
-            🤖 AI <span class="portrait-hide-sub">Jazz </span>Coach<span class="portrait-hide-sub"> (A)</span>
+            🤖 AI <span class="portrait-hide-sub zoom-hide-sub">Jazz </span>Coach<span class="portrait-hide-sub"> (A)</span>
+          </button>
+
+          <button class="btn-help-guide" onclick="toggleHelpModal()" title="Open Studio User Guide, Neck Zones &amp; Drop Voicing Rules (H)">
+            ❓ Help<span class="portrait-hide-sub"> (H)</span>
           </button>
 
           <div class="ctrl-group zoom-select-group" title="UI zoom scale for comfortable reading with guitar in lap">
@@ -38,6 +42,11 @@
 
           <button id="btn-portrait-916" class="icon-btn" onclick="togglePortrait916()" title="Resize window to exact 9:16 vertical ratio for OBS Reels/Shorts recording">📱 9:16</button>
           <button id="btn-fullscreen" class="icon-btn" onclick="requestAppFullscreen()" title="Toggle Fullscreen (F11)">⛶</button>
+          <span class="panel-reorder-btns">
+            <button type="button" class="btn-panel-move" onclick="event.stopPropagation(); movePanelOrder('top-header-panel', -1)" title="Move panel up">▲</button>
+            <button type="button" class="btn-panel-move" onclick="event.stopPropagation(); movePanelOrder('top-header-panel', 1)" title="Move panel down">▼</button>
+          </span>
+          <button type="button" class="btn-panel-collapse" data-panel="top-header-panel" onclick="togglePanelCollapse('top-header-panel')" title="Collapse / Expand Drill Selectors">▾</button>
         </div>
       </div>
 
@@ -73,10 +82,16 @@
           <span id="next-key-alert-compact" class="next-key-alert"></span>
         </div>
 
-        <button id="btn-circle-drawer" type="button" class="btn-drawer-arrow" onclick="event.stopPropagation(); toggleCircleDrawer();" aria-expanded="false" title="Show / Hide Single Key & 12-Key Circle Loop controls">
-          <span id="circle-drawer-label">Loop Options</span>
-          <span id="circle-drawer-arrow" class="drawer-chevron">▼</span>
-        </button>
+        <div style="display:flex;align-items:center;gap:0.35rem;">
+          <span class="panel-reorder-btns">
+            <button type="button" class="btn-panel-move" onclick="event.stopPropagation(); movePanelOrder('circle-panel', -1)" title="Move panel up">▲</button>
+            <button type="button" class="btn-panel-move" onclick="event.stopPropagation(); movePanelOrder('circle-panel', 1)" title="Move panel down">▼</button>
+          </span>
+          <button id="btn-circle-drawer" type="button" class="btn-drawer-arrow" onclick="event.stopPropagation(); toggleCircleDrawer();" aria-expanded="false" title="Show / Hide Single Key & 12-Key Circle Loop controls">
+            <span id="circle-drawer-label">Loop Options</span>
+            <span id="circle-drawer-arrow" class="drawer-chevron">▼</span>
+          </button>
+        </div>
       </div>
 
       <div id="circle-drawer-body" class="circle-drawer-body">
@@ -141,8 +156,9 @@
     </section>
 
     <!-- Live Guitar Listener & Auto-Advance Judge Deck -->
-    <section id="judge-panel" class="judge-panel">
-      <div class="judge-top-row">
+    <section id="judge-panel" class="judge-panel panel-collapsible panel-collapsed">
+      <div class="judge-top-row panel-collapse-bar">
+        <div class="judge-controls-wrap">
         <div class="judge-left-controls">
           <button id="btn-auto-judge" class="btn-judge-toggle" onclick="toggleAutoJudge()" title="Listen to your guitar and auto-advance clean reps, BPM, and Circle keys (Shortcut: J)">
             <span id="judge-mic-dot" class="judge-mic-dot"></span>
@@ -171,6 +187,9 @@
               <div id="judge-meter-fill" class="judge-meter-fill"></div>
             </div>
             <span id="judge-db-readout" class="judge-db-readout">-90 dB</span>
+            <button id="btn-judge-reconnect" class="btn-secondary btn-judge-reconnect" onclick="reconnectAudioJudge()" title="Re-open audio stream (use after closing a DAW such as Cubase ASIO)">
+              🔄 Reconnect
+            </button>
           </div>
         </div>
 
@@ -202,6 +221,14 @@
             <span>Mute Guide w/ Judge</span>
           </label>
         </div>
+        </div>
+        <div style="display:flex;align-items:center;gap:0.3rem;flex:0 0 auto;">
+          <span class="panel-reorder-btns">
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('judge-panel', -1)" title="Move panel up">▲</button>
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('judge-panel', 1)" title="Move panel down">▼</button>
+          </span>
+          <button type="button" class="btn-panel-collapse" data-panel="judge-panel" onclick="togglePanelCollapse('judge-panel')" title="Collapse / Expand Auto-Judge panel">▾</button>
+        </div>
       </div>
 
       <div class="judge-score-row judge-active-only">
@@ -221,17 +248,28 @@
           </button>
         </div>
       </div>
+
+      <div id="judge-tuner-strip" class="judge-tuner-strip judge-active-only" title="Live chromatic guitar tuner (uses active Auto-Judge audio input)">
+        <span class="tuner-tag">🎸 TUNER</span>
+        <span id="tuner-note" class="tuner-note">--</span>
+        <div class="tuner-track">
+          <div class="tuner-center-mark"></div>
+          <div id="tuner-needle" class="tuner-needle"></div>
+        </div>
+        <span id="tuner-cents" class="tuner-cents">0¢</span>
+        <span id="tuner-hz" class="tuner-hz">-- Hz</span>
+      </div>
     </section>
     </div>
 
     <!-- Main Studio Command Deck -->
     <section class="deck-grid">
       <!-- Left: 12-Key Circle & Key Navigator (Always Visible & Clickable) -->
-      <div id="left-deck-card" class="panel-card">
-        <div class="key-deck-header">
+      <div id="left-deck-card" class="panel-card panel-collapsible panel-collapsed">
+        <div class="key-deck-header panel-collapse-bar">
           <div class="key-deck-title-group">
-            <strong style="font-size:0.94rem;color:#fff;">12-Key Circle &amp; Position Map</strong>
-            <span class="portrait-hide-sub" style="font-size:0.78rem;color:var(--text-muted);">(Click any key to jump)</span>
+            <strong class="panel-uniform-title">12-Key Circle</strong>
+            <span class="portrait-hide-sub zoom-hide-sub" style="font-size:0.78rem;color:var(--text-muted);">(Click any key to jump)</span>
           </div>
 
           <div style="display:flex;align-items:center;gap:0.4rem;">
@@ -240,6 +278,11 @@
               <span>Drill Info</span>
               <span class="drawer-chevron">▼</span>
             </button>
+            <span class="panel-reorder-btns">
+              <button type="button" class="btn-panel-move" onclick="movePanelOrder('left-deck-card', -1)" title="Move panel up">▲</button>
+              <button type="button" class="btn-panel-move" onclick="movePanelOrder('left-deck-card', 1)" title="Move panel down">▼</button>
+            </span>
+            <button type="button" class="btn-panel-collapse" data-panel="left-deck-card" onclick="togglePanelCollapse('left-deck-card')" title="Collapse / Expand 12-Key Circle">▾</button>
           </div>
         </div>
 
@@ -275,17 +318,25 @@
 
       <!-- Right Stack: [1] 4-Bar ii-V-I Progression (Top) + [2] Tempo & Transport Deck (Bottom, near Fretboard) -->
       <div class="deck-right-stack">
-        <div id="progression-deck-card" class="panel-card bars-section">
-          <div class="bars-header">
-            <span><strong>4-Bar ii–V–I Progression</strong> <span class="portrait-hide-sub">(Click card to audition)</span></span>
-            <span id="feel-readout" style="font-family:Consolas,monospace;font-weight:700;">4/4 Jazz Swing (62%/38%)</span>
+        <div id="progression-deck-card" class="panel-card bars-section panel-collapsible panel-collapsed">
+          <div class="bars-header panel-collapse-bar">
+            <span><strong class="panel-uniform-title">4-Bar Progression</strong> <span class="portrait-hide-sub zoom-hide-sub">(Click card to audition)</span></span>
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              <span id="feel-readout" class="feel-readout">4/4 Jazz Swing (62%/38%)</span>
+              <span class="panel-reorder-btns">
+                <button type="button" class="btn-panel-move" onclick="movePanelOrder('progression-deck-card', -1)" title="Move panel up">▲</button>
+                <button type="button" class="btn-panel-move" onclick="movePanelOrder('progression-deck-card', 1)" title="Move panel down">▼</button>
+              </span>
+              <button type="button" class="btn-panel-collapse" data-panel="progression-deck-card" onclick="togglePanelCollapse('progression-deck-card')" title="Collapse / Expand 4-Bar Progression">▾</button>
+            </div>
           </div>
           <div id="bar-cards" class="bars-grid"></div>
         </div>
 
-        <div id="right-deck-card" class="panel-card">
-          <div class="tempo-bar-row">
+        <div id="right-deck-card" class="panel-card panel-collapsible panel-collapsed">
+          <div class="tempo-bar-row panel-collapse-bar">
             <div class="tempo-bar-left">
+              <strong class="panel-uniform-title tempo-panel-title">Tempo</strong>
               <button class="btn-secondary btn-tempo-quick" onclick="tapTempo()" title="Tap repeatedly in rhythm to set tempo (Shortcut: T)">👆 Tap<span class="portrait-hide-sub"> (T)</span></button>
               <div class="tempo-stepper-pill">
                 <button class="tempo-step-btn" onclick="adjustBpm(-5)" title="Decrease tempo by 5 BPM (↓)">−5</button>
@@ -295,10 +346,17 @@
               <button id="btn-rep-quick" class="btn-clean btn-rep-quick" onclick="markCleanRep()" title="Log 1 clean 4-bar chorus (Enter)">✓ Rep<span class="portrait-hide-sub"> (+1)</span></button>
             </div>
 
-            <button id="btn-timer-options" class="btn-drawer-arrow" onclick="toggleDeckOptions()" aria-expanded="false" title="Show or hide BPM Slider, Beat Pads, Clean Reps &amp; Audio Mixer">
-              <span>Mixer<span class="portrait-hide-sub"> &amp; Beats</span></span>
-              <span class="drawer-chevron">▼</span>
-            </button>
+            <div style="display:flex;align-items:center;gap:0.4rem;">
+              <button id="btn-timer-options" class="btn-drawer-arrow" onclick="toggleDeckOptions()" aria-expanded="false" title="Show or hide BPM Slider, Beat Pads, Clean Reps &amp; Audio Mixer">
+                <span>Mixer<span class="portrait-hide-sub"> &amp; Beats</span></span>
+                <span class="drawer-chevron">▼</span>
+              </button>
+              <span class="panel-reorder-btns">
+                <button type="button" class="btn-panel-move" onclick="movePanelOrder('right-deck-card', -1)" title="Move panel up">▲</button>
+                <button type="button" class="btn-panel-move" onclick="movePanelOrder('right-deck-card', 1)" title="Move panel down">▼</button>
+              </span>
+              <button type="button" class="btn-panel-collapse" data-panel="right-deck-card" onclick="togglePanelCollapse('right-deck-card')" title="Collapse / Expand Tempo &amp; Transport">▾</button>
+            </div>
           </div>
 
           <!-- Collapsible Mixer & BPM Ladder Drawer (Hidden by default) -->
@@ -331,7 +389,10 @@
                   <button class="btn-clean" onclick="markCleanRep()" title="Log 1 clean 4-bar chorus (Enter)">✓ Clean Rep (+1)</button>
                 </div>
               </div>
-              <div id="grad-status" class="grad-status"></div>
+              <div class="grad-status-row">
+                <div id="grad-status" class="grad-status"></div>
+                <button id="btn-reset-drill" class="btn-reset-drill" onclick="resetCurrentDrillProgress()" title="Reset reps &amp; graduation status for this drill">↺ Reset</button>
+              </div>
             </div>
 
             <div class="mixer-grid">
@@ -384,10 +445,15 @@
     </section>
 
     <!-- Giant Studio Interactive Fretboard -->
-    <section id="fretboard-section" class="fretboard-panel">
-      <div class="fretboard-toolbar">
+    <section id="fretboard-section" class="fretboard-panel panel-collapsible panel-collapsed">
+      <div class="fretboard-toolbar panel-collapse-bar">
         <div class="fretboard-tools-left">
-          <strong style="font-size:1rem;">Interactive Fretboard</strong>
+          <span class="panel-reorder-btns">
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('fretboard-section', -1)" title="Move panel up">▲</button>
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('fretboard-section', 1)" title="Move panel down">▼</button>
+          </span>
+          <button type="button" class="btn-panel-collapse" data-panel="fretboard-section" onclick="togglePanelCollapse('fretboard-section')" title="Collapse / Expand Fretboard">▾</button>
+          <strong class="panel-uniform-title">Fretboard</strong>
           <span id="shape-family-badge" class="shape-family-badge kalip-a">FORM A • 6th-Str Drop-3</span>
 
           <button id="btn-box-zoom" class="submode-btn" onclick="toggleBoxZoom()" title="Zoom in exclusively on the active position box (Z)">
@@ -400,6 +466,8 @@
             <option value="finger">Left-Hand Fingers (1 – 4)</option>
             <option value="both">Note + Degree (F·b3)</option>
           </select>
+
+          <span id="judge-mini-hud" class="judge-mini-hud" onclick="window.scrollTo({ top: 0, behavior: 'smooth' })" title="Live Auto-Judge status — click to scroll to Judge controls"></span>
         </div>
 
         <div id="note-inspector" class="note-inspector">
@@ -435,10 +503,17 @@
     </section>
 
     <!-- Step-by-Step Tab & Voice-Leading Strip -->
-    <section class="strip-panel">
-      <div style="display:flex;align-items:center;justify-content:space-between;">
-        <strong style="font-size:0.94rem;">Step-by-Step Tab &amp; Guide-Tone Voice-Leading Map (Click to Audition)</strong>
-        <span id="strip-meta" style="font-family:Consolas,monospace;font-size:0.82rem;color:var(--text-muted);"></span>
+    <section id="strip-panel" class="strip-panel panel-collapsible panel-collapsed">
+      <div class="panel-collapse-bar" style="display:flex;align-items:center;justify-content:space-between;gap:0.5rem;">
+        <strong class="panel-uniform-title">Voice-Leading Tab</strong>
+        <div style="display:flex;align-items:center;gap:0.45rem;">
+          <span id="strip-meta" style="font-family:Consolas,monospace;font-size:0.82rem;color:var(--text-muted);"></span>
+          <span class="panel-reorder-btns">
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('strip-panel', -1)" title="Move panel up">▲</button>
+            <button type="button" class="btn-panel-move" onclick="movePanelOrder('strip-panel', 1)" title="Move panel down">▼</button>
+          </span>
+          <button type="button" class="btn-panel-collapse" data-panel="strip-panel" onclick="togglePanelCollapse('strip-panel')" title="Collapse / Expand Voice-Leading Tab">▾</button>
+        </div>
       </div>
       <div id="sequence-strip" class="strip-list"></div>
     </section>
@@ -450,6 +525,7 @@
         <span><kbd>J</kbd> Auto-Judge</span>
         <span><kbd>R</kbd> Roadmap</span>
         <span><kbd>A</kbd> AI Coach</span>
+        <span><kbd>H</kbd> Help</span>
         <span><kbd>C</kbd> Single / Circle</span>
         <span><kbd>N</kbd> Next Key</span>
         <span><kbd>M</kbd> Metronome</span>
@@ -477,6 +553,84 @@
         <button class="btn-secondary" onclick="toggleRoadmapModal()">✕ Close (Esc)</button>
       </div>
       <div id="roadmap-cards" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Studio User Guide, Neck Zones & Voicing Theory Help Modal -->
+  <div id="help-backdrop" class="modal-backdrop" onclick="if(event.target===this) toggleHelpModal()">
+    <div class="roadmap-modal help-modal">
+      <div class="modal-header">
+        <div>
+          <strong style="font-size:1.1rem;">❓ Jazz Guitar Practice Studio — User Guide &amp; Jazz Voicing Reference</strong>
+          <div style="font-size:0.82rem;color:var(--text-muted);margin-top:0.15rem;">
+            Complete reference for Neck Zones, Drop-2 &amp; Drop-3 Inversions, Blocks 1–4, Auto-Judge Calibration, and DAW / ASIO Setup.
+          </div>
+        </div>
+        <button class="btn-secondary" onclick="toggleHelpModal()">✕ Close (Esc)</button>
+      </div>
+      <div class="help-modal-body">
+        <div class="help-card">
+          <h3>1. Top Selectors: Block, Drill &amp; Neck Zones</h3>
+          <p><strong>Block (1–4):</strong> Vertically locks all four jazz skills inside the exact same fretboard box:</p>
+          <ul>
+            <li><strong>[1] Jazz Voicings &amp; Comping:</strong> 4-note chord grips with <em>Four-to-the-Bar</em> or <em>Charleston</em> rhythm.</li>
+            <li><strong>[2] Voice-Led 7th Arpeggios:</strong> Pure 4-note chord arpeggios (<code>1–3–5–7</code>) connected across barlines via half-step <code>♭7 → 3</code> Guide Tones.</li>
+            <li><strong>[3] Modes &amp; Lydian #4:</strong> Full 7-note scales in position (<code>ii7</code> Dorian → <code>V7</code> Mixolydian → <code>IMaj7</code> Lydian <code>#4</code>).</li>
+            <li><strong>[4] Jazz Trio Improvisation:</strong> Backing trio only (Guide Guitar muted) with enlarged <strong>Gold 3rd &amp; 7th target rings</strong> for real-time soloing.</li>
+          </ul>
+          <p><strong>Neck Position Strategies (Why there are 3 options):</strong></p>
+          <ul>
+            <li><strong>Slide Grip (Frets 0–13):</strong> Keeps <em>one identical chord/scale shape</em> across all 12 keys by sliding up and down the full neck (e.g. <code>C Major</code> at Frets 7–10, <code>F Major</code> at Frets 1–3, <code>E♭ Major</code> at Frets 10–13).</li>
+            <li><strong>Central Comping Zone (6th/5th Alt • Frets 4–10):</strong> Anchors your hand in the middle sweet spot of the neck (<code>Frets 4–10</code>) with zero big jumps by alternating 6th-string root shapes (<code>Form A</code>) and 5th-string root shapes (<code>Form B</code>)—or dual Drop-2 inversions on <code>.2 / .3</code>.</li>
+            <li><strong>Lower Comping Zone (Open–8th Fret):</strong> <em>Comping</em> = jazz chord accompaniment; <em>Open–8th Fret</em> keeps all 12 keys in the warm lower half of the neck (<code>Fret 0</code> up to <code>Fret 8</code>) by automatically picking whichever root family sits closer to the nut (e.g. <code>C Major</code> moves down to Frets 2–5 <code>Form B</code> instead of climbing to Fret 10).</li>
+          </ul>
+        </div>
+
+        <div class="help-card">
+          <h3>2. Drop-2 &amp; Drop-3 Voicing &amp; Inversion Rules</h3>
+          <p>Start from a 4-note <strong>close-position</strong> 7th chord stacked low-to-high (Root pos: <code>1–3–5–7</code>), then count voices <strong>from the top (highest pitch = Voice #1)</strong>:</p>
+          <ul>
+            <li><strong>Drop-2 Rule (Adjacent 4 strings: <code>5-4-3-2</code> or <code>4-3-2-1</code>):</strong> Drop the <strong>2nd note from the top</strong> down 1 octave into the bass:
+              <br/>• <strong>Root Pos:</strong> <code>1 – 5 – 7 – 3</code> &nbsp;|&nbsp; <strong>1st Inv:</strong> <code>3 – 7 – 1 – 5</code>
+              <br/>• <strong>2nd Inv:</strong> <code>5 – 1 – 3 – 7</code> &nbsp;|&nbsp; <strong>3rd Inv:</strong> <code>7 – 3 – 5 – 1</code>
+              <br/><em>In Pure Drop-2 ii–V–I (Drills .2 &amp; .3), alternating Root Position and 2nd Inversion keeps every chord right under your fingers while resolving <code>♭7 → 3</code> by 1 fret!</em>
+            </li>
+            <li><strong>Drop-3 Rule (Skipped string sets: <code>6-4-3-2</code> or <code>5-3-2-1</code>):</strong> Drop the <strong>3rd note from the top</strong> down 1 octave into the bass (muting the skipped string):
+              <br/>• <strong>Root Pos:</strong> <code>1 – 7 – 3 – 5</code> &nbsp;|&nbsp; <strong>1st Inv:</strong> <code>3 – 1 – 5 – 7</code>
+              <br/>• <strong>2nd Inv:</strong> <code>5 – 3 – 7 – 1</code> &nbsp;|&nbsp; <strong>3rd Inv:</strong> <code>7 – 5 – 1 – 3</code>
+            </li>
+            <li><strong>Form A &amp; Form B Jazz Extensions (Drill .1 &amp; .4):</strong>
+              <br/>• <strong>Form A:</strong> Pair 6th-str <code>Drop-3 Root</code> on <code>ii7</code> &amp; <code>IMaj7</code> with 5th-str rootless-5th <code>Dom9</code> (<code>1–3–♭7–9</code>) on <code>V9</code>.
+              <br/>• <strong>Form B:</strong> Pair 5th-str <code>m9</code> &amp; <code>Maj9</code> (<code>1–♭3/3–♭7/7–9</code>) with 6th-str <code>Dom13</code> (<code>1–♭7–3–13</code>).
+              <br/><em>Look at the Fretboard badge &amp; each BAR 1–4 card to see the exact active Drop type, inversion, and voice formula!</em>
+            </li>
+          </ul>
+        </div>
+
+        <div class="help-card">
+          <h3>3. 🎙️ Auto-Judge, 8-Tick Calibration &amp; Graduation</h3>
+          <ul>
+            <li><strong>8-Tick Latency Calibration (<code>🎯 Calibrate</code>):</strong> Plays <strong>2 full bars (8 clicks)</strong> so you never have to rush from the mouse:
+              <br/>• <strong style="color:#f87171;">Ticks 1–4 (Bold RED Countdown):</strong> Preparation count-in (<code>4 … 3 … 2 … 1</code>) — get your hands ready, do <em>not</em> play yet.
+              <br/>• <strong style="color:#34d399;">Ticks 5–8 (Bold GREEN Cue):</strong> Chuck a palm-muted guitar string right on beats <code>1 – 2 – 3 – 4</code> to lock your exact interface latency (<code>ms</code>).
+            </li>
+            <li><strong>Strict Graduation Rule (<code>🏆 GRADUATED</code>):</strong> Moving the BPM slider or clicking manual reps with Auto-Judge OFF will <strong>never</strong> mark a drill Graduated. To earn <code>🏆 GRADUATED</code>, turn ON <strong>🎙️ Auto-Judge (J)</strong> at or above the drill's Target BPM and pass <strong>3 clean choruses</strong>!</li>
+            <li><strong>Multi-Chorus 12-Key Circle:</strong> When <code>Choruses</code> is set to <code>2+</code> with <code>Hold Key Until Clean</code> enabled, Auto-Judge requires all <code>N</code> clean choruses (<code>1/2 → 2/2</code>) before passing and advancing to the next key. Resting choruses carry zero penalty.</li>
+          </ul>
+        </div>
+
+        <div class="help-card">
+          <h3>4. Audio Interface &amp; DAW (Cubase / ASIO) Troubleshooting</h3>
+          <ul>
+            <li><strong>Why no signal shows when Cubase / another DAW is open:</strong> Professional DAWs like <strong>Cubase</strong> use an <strong>ASIO driver</strong> that can take exclusive hardware control of your audio interface inputs (or switch the hardware clock between <code>48 kHz</code> and <code>44.1 kHz</code>), causing Windows WASAPI streams to receive digital silence (<code>-∞ dB</code>).</li>
+            <li><strong>After closing Cubase:</strong> JGPS automatically monitors stream health and attempts to reconnect—or you can click <strong><code>🔄 Reconnect</code></strong> right next to the <code>Signal</code> meter (or press <code>J</code> twice to toggle Auto-Judge OFF/ON) to grab a fresh WASAPI handle immediately.</li>
+            <li><strong>Running Cubase &amp; JGPS side-by-side:</strong>
+              <br/>1) In Cubase, enable <code>Studio → Studio Setup → Audio System → "Release Driver when Application is in Background"</code>.
+              <br/>2) Match sample rates (e.g. <code>48 kHz</code> in both Windows Sound / Audient iD Mixer and your Cubase project).
+            </li>
+          </ul>
+        </div>
+      </div>
     </div>
   </div>
 

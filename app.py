@@ -17,7 +17,7 @@ from coach_assistant import (
     check_off_topic_guardrail,
 )
 
-APP_VERSION = "1.2.0"
+APP_VERSION = "1.2.1"
 IS_FROZEN = bool(getattr(sys, "frozen", False))
 RESOURCE_DIR = Path(getattr(sys, "_MEIPASS", Path(__file__).resolve().parent))
 EXE_DIR = Path(sys.executable).resolve().parent if IS_FROZEN else Path(__file__).resolve().parent
@@ -145,6 +145,9 @@ class StudioApi:
     def start_guitar_listener(self, device_index=None, channel_mode: str = "sum") -> dict:
         idx = int(device_index) if device_index not in (None, "", "default") else None
         return self._judge.start_listening(device_index=idx, channel_mode=str(channel_mode or "sum"))
+
+    def reconnect_guitar_listener(self) -> dict:
+        return self._judge.reconnect_stream()
 
     def stop_guitar_listener(self) -> dict:
         return self._judge.stop_listening()
@@ -570,13 +573,16 @@ def main() -> int:
                   neckFirstTexts.add(document.getElementById('select-pos-mode').options[0].text);
                   if (neckFirstTexts.size !== 4) return false;
 
-                  // Test all 4 playable modules (m1, m2, m3, m4) across ALL 3 Neck modes, 12 keys & 4 blocks (576 tables)!
+                  // Test all 4 playable modules (m1..m3 = 3 neck modes, m4 = 2 single-zone modes) across 12 keys & 4 blocks!
+                  if (typeof toggleHelpModal !== 'function') return false;
                   for (const modId of ['m1', 'm2', 'm3', 'm4']) {
                     selectModule(modId);
                     const pWrap = document.getElementById('pos-strategy-wrap');
                     const pSel = document.getElementById('select-pos-mode');
-                    if (!pWrap || pWrap.style.display === 'none' || !pSel || pSel.options.length < 3) return false;
-                    for (const nkMode of ['slide', 'zone', 'low']) {
+                    const expectedOpts = (modId === 'm4') ? 2 : 3;
+                    if (!pWrap || pWrap.style.display === 'none' || !pSel || pSel.options.length !== expectedOpts) return false;
+                    const nkModes = (modId === 'm4') ? ['zone', 'low'] : ['slide', 'zone', 'low'];
+                    for (const nkMode of nkModes) {
                       setPosMode(nkMode);
                       for (const k of KEYS) {
                         for (const b of ['b1', 'b2', 'b3', 'b4']) {

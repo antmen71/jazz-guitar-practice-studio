@@ -1,14 +1,14 @@
-﻿# Reproducible Windows Release Builder for Jazz Guitar Practice Studio v1.2.0
+﻿# Reproducible Windows Release Builder for Jazz Guitar Practice Studio v1.2.1
 # Builds:
 #   1) Standalone onedir folder (dist\JazzGuitarStudio) -> compiled into Setup.exe
-#   2) Single-file crash-proof Portable EXE (installer_output\JazzGuitarPracticeStudio_Portable_v1.2.0_win64.exe)
-#   3) Portable ZIP containing the single-file EXE (installer_output\JazzGuitarPracticeStudio_Portable_v1.2.0_win64.zip)
-#   4) Native Windows Setup Wizard (installer_output\JazzGuitarPracticeStudio_Setup_v1.2.0.exe)
+#   2) Single-file crash-proof Portable EXE (installer_output\JazzGuitarPracticeStudio_Portable_v1.2.1_win64.exe)
+#   3) Portable ZIP containing the single-file EXE + HELP.md (installer_output\JazzGuitarPracticeStudio_Portable_v1.2.1_win64.zip)
+#   4) Native Windows Setup Wizard (installer_output\JazzGuitarPracticeStudio_Setup_v1.2.1.exe)
 
 $ErrorActionPreference = "Stop"
 Set-Location $PSScriptRoot
 
-$version = "1.2.0"
+$version = "1.2.1"
 New-Item -ItemType Directory -Force -Path (Join-Path $PSScriptRoot "installer_output") | Out-Null
 Remove-Item (Join-Path $PSScriptRoot "installer_output\*") -Force -ErrorAction SilentlyContinue
 
@@ -36,7 +36,8 @@ Remove-Item -Recurse -Force (Join-Path $PSScriptRoot "installer_output\data") -E
 if ($procPort.ExitCode -ne 0) { throw "Single-file Portable EXE smoke test failed with exit code $($procPort.ExitCode)" }
 
 $zipOut = Join-Path $PSScriptRoot "installer_output\JazzGuitarPracticeStudio_Portable_v${version}_win64.zip"
-Compress-Archive -Path $portableExeOut -DestinationPath $zipOut -CompressionLevel Optimal
+$helpDoc = Join-Path $PSScriptRoot "HELP.md"
+Compress-Archive -Path @($portableExeOut, $helpDoc) -DestinationPath $zipOut -CompressionLevel Optimal
 
 Write-Host "==> [5/5] Compiling Windows Setup.exe via Inno Setup 6..." -ForegroundColor Cyan
 $isccCandidates = @(

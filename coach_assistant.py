@@ -10,10 +10,14 @@ JAZZ GUITAR PRACTICE STUDIO — BUILT-IN UI & FEATURE REFERENCE:
      * m2 (.2): Middle 4-String Pure Drop-2 (strings 5-4-3-2: Root ii7 -> 2nd Inv V7 -> Root IMaj7)
      * m3 (.3): Top 4-String Pure Drop-2 (strings 4-3-2-1: #1 comping & chord-melody set)
      * m4 (.4): Single-Zone Cross-String Integration (stays in frets 4–10 across all 12 keys by alternating 6th-str Form A and 5th-str Form B)
-   - Neck Strategy (visible on m1): `Slide Single Grip (Drop-3 Form A • Frets 0–13)` vs `Stay in One Zone (6th/5th Str Alternating)`.
+   - Neck Strategy (`Neck:` selector):
+     * `Slide ... Grip (Frets 0–13)`: Keeps one identical shape across all 12 keys by sliding up/down the full neck.
+     * `Central Comping Zone (6th/5th Alt • Frets 4–10)`: Stays in middle frets 4–10 across all 12 keys by alternating 6th-string Form A and 5th-string Form B (or dual Drop-2 inversions).
+     * `Lower Comping Zone (Open–8th Fret)`: "Comping" = jazz chord accompaniment; keeps all 12 keys in the warm lower neck (Fret 0 up to Fret 8) by picking whichever root family sits closer to the nut (e.g., C Major at Frets 2–5 Form B).
+   - `❓ Help (H)`: Opens the built-in Studio User Guide, Drop-2/Drop-3 Inversion Table, and Cubase/DAW Audio Troubleshooting modal.
    - `🗺️ 8-Module Roadmap (R)`: Opens the full 8-module master curriculum modal (Modules 1–4 interactive now; Modules 5–8 cover Minor iiø7-V7b9-im7, All Inversions, Altered Dominants/Tritone Sub, and Jazz Standards).
    - `🤖 AI Jazz Coach (A)`: Opens this context-aware assistant drawer (`⚙ AI Setup` connects optional Gemini, OpenAI, or Local Ollama; keys are saved locally only).
-   - `Zoom (100% / 115% / 130%)` & `⛶ Fullscreen (F11)`.
+   - `Zoom (90% / 100% / 115% / 130%)`, `📱 9:16` Portrait Reel mode, & `⛶ Fullscreen (F11)`.
 
 2. CONTINUOUS 12-KEY CIRCLE & LOOP PANEL:
    - `🎯 Single Key Loop` vs `🔄 12-Key Circle Loop (Continuous)` (Shortcut: `C`).
@@ -30,14 +34,12 @@ JAZZ GUITAR PRACTICE STUDIO — BUILT-IN UI & FEATURE REFERENCE:
    - `Block 4 (60m)`: Jazz Trio Improvisation (Guide Guitar muted; target highlighted gold `3rd` & `7th` Guide Tones over Walking Bass + Comping).
 
 4. LIVE GUITAR LISTENER & AUTO-JUDGE (`🎙️ Auto-Judge`, Shortcut `J`):
-   - Uses low-latency Windows WASAPI Shared Mode (prioritizing audio interfaces like Audient iD14 `Analogue 1/2`, UMC1820, RC-505mkII) without locking out other audio apps.
-   - `Input` & `Ch 1+2 Mix / Input 1 (DI) / Input 2`: Choose audio device and channel; watch the live `Signal` dB meter when plucking.
-   - `Pass (80% / 85% / 90%)`: Minimum chorus accuracy required to pass.
-   - `🎯 Calibrate`: Plays 4 clicks; chuck a muted guitar string on beats 1–2–3–4 to measure and lock exact audio input latency (`ms`).
-   - `Hold Key Until Clean`: In 12-Key Circle mode, repeats the active key until your 4-bar chorus passes `>= Pass%`, then modulates to the next key.
-   - `Mute Guide w/ Judge`: Mutes synthetic Guide Guitar while Auto-Judge is on (helpful if using a room microphone instead of direct DI).
-   - `⏸ Listening` (Zero-Penalty Rest Detection): Sitting out a chorus to listen never resets your streak or drops BPM.
-   - `🔊 Replay Take`: Plays back your last recorded 4-bar guitar take for self-review.
+   - Uses low-latency Windows WASAPI Shared Mode (prioritizing audio interfaces like Audient iD14 `Analogue 1/2`, UMC1820, RC-505mkII).
+   - DAW / Cubase ASIO Note: If a DAW like Cubase is holding the ASIO driver or changing hardware sample rate (`48 kHz` vs `44.1 kHz`), WASAPI receives digital silence; JGPS shows a warning, auto-retries stream reopening, and provides a 1-click `🔄 Reconnect` button (or enable "Release Driver when Application is in Background" in Cubase).
+   - `🎯 Calibrate` (8-Tick Sequence): Plays 8 clicks (`2 bars`): Ticks 1–4 show a bold RED prep countdown (`4…3…2…1 — Do Not Play`), followed by Ticks 5–8 in bold GREEN (`Chuck Muted Strings Now: 1–2–3–4`) to lock exact audio input latency (`ms`).
+   - `Hold Key Until Clean` & Multi-Chorus Circle: When `Choruses` is `2+`, requires all `N` clean choruses (`1/2 → 2/2`) before passing and advancing to the next key.
+   - Strict Graduation (`🏆 GRADUATED`): Moving the BPM slider or clicking manual reps with Auto-Judge OFF never marks a drill Graduated; you must pass 3 clean choruses with `🎙️ Auto-Judge` ON at `>= Target BPM`.
+   - `⏸ Listening` (Zero-Penalty Rest Detection) & `🔊 Replay Take` (instant playback of last 4-bar chorus).
 
 5. BPM LADDER, TIMER, MIXER & FRETBOARD:
    - `BPM Ladder`: 3 Clean Reps (`Enter` or Auto-Judge pass) automatically steps `+5 BPM` up to the drill's Target BPM (`🏆 GRADUATED`). `✗ Stumbled` (`Backspace`) resets streak or steps `-5 BPM`.
@@ -188,32 +190,47 @@ def answer_offline_coach(question: str, studio_context: dict[str, Any]) -> dict[
 
     sections: list[str] = []
 
-    # 1. Auto-Judge, Audio Input, Calibration & Replay Take
+    # 1. Auto-Judge, Audio Input, Calibration, DAW/Cubase ASIO & Replay Take
     if any(w in q for w in (
         "judge", "auto-judge", "auto judge", "listen", "record", "mic", "microphone", "audio",
-        "interface", "audient", "id14", "wasapi", "input", "channel", "signal", "calibrat",
-        "latency", "replay", "take", "threshold", "pass", "hold key", "dinle", "kayıt",
-        "mikrofon", "ses kartı", "kalibre", "gecikme", "puan", "eşik",
+        "interface", "audient", "id14", "wasapi", "asio", "cubase", "daw", "reconnect", "no signal",
+        "input", "channel", "signal", "calibrat", "latency", "replay", "take", "threshold", "pass",
+        "hold key", "dinle", "kayıt", "mikrofon", "ses kartı", "kalibre", "gecikme", "puan", "eşik", "sinyal",
     )):
         if is_tr:
             sections.append(
-                "🎙️ **Canlı Gitar Dinleyici (Auto-Judge) & Ses Ayarları:**\n"
-                "• **Aç / Kapat (`J` tuşu):** `🎙️ Auto-Judge` butonuna bastığında uygulama ses kartını düşük gecikmeli **WASAPI Shared Mode** ile açar (Cubase veya diğer sesleri kilitlemez).\n"
-                "• **Giriş & Kanal (`Input`):** Ses kartını (ör. `Analogue 1/2`) ve gitarın bağlı olduğu girişi (`Ch 1+2 Mix`, `Input 1 (DI)` veya `Input 2`) seç. Tele vurduğunda `Signal` dB çubuğunun hareket ettiğini doğrula.\n"
-                "• **🎯 Calibrate (Gecikme Kalibrasyonu):** Bir kez tıkla ve gelen 4 klik sesiyle (`1-2-3-4`) susturulmuş tellere vur; giriş gecikmesini (`ms`) otomatik kilitler.\n"
-                "• **Otomatik İlerleme (`Pass %` & `Hold Key Until Clean`):** 4 ölçülük tur puanın eşiği (`80% / 85% / 90%`) geçtiğinde Tek Ton modunda otomatik `✓ Clean Rep (+1)` ekler (`3/3` olunca `+5 BPM` artırır). Çember modunda `Hold Key Until Clean` işaretliyse tonu temiz çalana kadar tutar, geçince sıradaki tona modüle olur. Dinlenmek için çalmadığın turlarda (`⏸ Listening`) **ceza uygulanmaz**.\n"
-                "• **🔊 Replay Take & Mute Guide:** Son 4 ölçülük gitar kaydını anında dinlemek için `Replay Take` butonunu kullan. Açık mikrofon kullanıyorsan referans gitarın mikrofona sızmaması için `Mute Guide w/ Judge` kutusunu işaretle.\n"
+                "🎙️ **Canlı Gitar Dinleyici (Auto-Judge), 8-Vuruş Kalibrasyon & Cubase/ASIO Rehberi:**\n"
+                "• **Aç / Kapat (`J` tuşu):** `🎙️ Auto-Judge` ses kartını düşük gecikmeli **WASAPI** ile açar.\n"
+                "• **Cubase / DAW Açıkken Sinyal Gelmiyorsa:** Cubase gibi DAW'lar **ASIO** sürücüsünü kilitlediğinde WASAPI'ye sessizlik (`-∞ dB`) gelebilir. Cubase'i kapattıktan sonra JGPS otomatik bağlanmayı dener; ayrıca `Signal` yanındaki **`🔄 Reconnect`** butonuna tıklayabilir veya Cubase'de `Studio Setup → Release Driver when Application is in Background` seçeneğini açabilirsin.\n"
+                "• **🎯 Calibrate (8 Vuruşluk Hazırlık + Ölçüm):** İlk 4 vuruş **kırmızı geri sayım** (`4…3…2…1 — Hazırlan, Çalma`), sonraki 4 vuruş **yeşil komut** (`1–2–3–4 — Susturulmuş Tellere Vur`) olarak çalışır ve gecikmeyi (`ms`) kilitler.\n"
+                "• **Mezuniyet (`🏆`) & Çoklu Chorus:** Mezuniyet yalnızca **Auto-Judge açıkken** hedef BPM ve üzerinde 3 temiz tur geçildiğinde kazanılır. Çember modunda `Choruses = 2+` ise tüm `N` temiz tur (`1/2 → 2/2`) tamamlanınca sıradaki tona geçilir.\n"
                 f"• **Son Auto-Judge Durumu:** {last_judge}"
             )
         else:
             sections.append(
-                "🎙️ **Live Guitar Listener (`Auto-Judge`) & Audio Guide:**\n"
-                "• **Toggle On/Off (`J`):** Clicking `🎙️ Auto-Judge` opens your audio interface in low-latency **WASAPI Shared Mode** (never blocks other apps).\n"
-                "• **Input & Channel:** Pick your interface (e.g., `Analogue 1/2`) and `Ch 1+2 Mix` / `Input 1 (DI)` / `Input 2`. Pluck a string to verify activity on the `Signal` dB meter.\n"
-                "• **🎯 Calibrate:** Click once and chuck a muted guitar string right on beats `1 – 2 – 3 – 4` to auto-measure and lock your input latency (`ms`).\n"
-                "• **Auto-Advancement (`Pass %` & `Hold Key Until Clean`):** Scoring `>= Pass%` (`80% / 85% / 90%`) automatically logs `✓ Clean Rep (+1)` in Single Key mode (`3/3 = +5 BPM` up to graduation). In 12-Key Circle mode, `Hold Key Until Clean` repeats the current key until you pass cleanly, then modulates to the next key. Sitting out a chorus (`⏸ Listening`) carries **zero penalty**.\n"
-                "• **🔊 Replay Take & Mute Guide w/ Judge:** Click `Replay Take` to hear your last recorded 4-bar chorus. Check `Mute Guide w/ Judge` if using an open microphone so synthetic Guide Guitar doesn't bleed into your mic.\n"
+                "🎙️ **Live Guitar Listener (`Auto-Judge`), 8-Tick Calibration & Cubase/ASIO Guide:**\n"
+                "• **Toggle On/Off (`J`):** Opens your audio interface via low-latency **WASAPI**.\n"
+                "• **No Signal When Cubase / DAW Is Open:** DAWs using **ASIO** can lock hardware inputs or switch sample rates (`48 kHz` vs `44.1 kHz`). After closing Cubase, JGPS auto-reconnects or you can click **`🔄 Reconnect`** next to `Signal` (to run both together, enable `Studio Setup → Release Driver when Application is in Background` in Cubase and match sample rates).\n"
+                "• **🎯 Calibrate (8-Tick Prep + Strum):** Ticks 1–4 display a **bold RED prep countdown** (`4…3…2…1 — Do Not Play`), followed by Ticks 5–8 in **bold GREEN** (`1–2–3–4 — Strum Muted Strings Now!`) to lock exact latency (`ms`).\n"
+                "• **Strict Graduation (`🏆`) & Multi-Chorus Circle:** `🏆 GRADUATED` is awarded strictly when `Auto-Judge` passes 3 clean choruses at `>= Target BPM` (never by moving the BPM slider alone). In Circle mode with `Choruses = 2+`, all `N` clean choruses (`1/2 → 2/2`) are required before advancing keys.\n"
                 f"• **Latest Scorecard:** {last_judge}"
+            )
+
+    # 1b. Neck Zones (`Slide`, `Central Zone`, `Lower Comping Zone`)
+    if any(w in q for w in ("neck", "zone", "lower comping", "central comping", "open–8th", "open-8th", "slide", "sap", "bölge")):
+        if is_tr:
+            sections.append(
+                "🎸 **`Neck:` Sap Stratejileri (`Slide` / `Central Zone` / `Lower Comping Zone`):**\n"
+                "• **`Slide ... Grip (Frets 0–13)`:** Tüm 12 tonda **aynı akor/kutu kalıbını** koruyup sap boyunca kaydırır.\n"
+                "• **`Central Comping Zone (Frets 4–10)`:** 6. tel (`Form A`) ve 5. tel (`Form B`) kök ailelerini dönüşümlü kullanarak tüm 12 tonu orta bölgede (`4–10. perdeler`) tutar.\n"
+                "• **`Lower Comping Zone (Open–8th Fret)`:** *Comping* caz eşliği demektir; açık tellerden (`0`) `8.` perdeye kadar olan sıcak alt bölgede kalmak için her tonda eşiğe daha yakın olan kök ailesini otomatik seçer (ör. `C Major` 10. perde yerine 2–5. perdelerde `Form B` olur)."
+            )
+        else:
+            sections.append(
+                "🎸 **`Neck:` Position Strategies (`Slide` / `Central Zone` / `Lower Comping Zone`):**\n"
+                "• **`Slide ... Grip (Frets 0–13)`:** Keeps **one identical shape** across all 12 keys by sliding up and down the full neck.\n"
+                "• **`Central Comping Zone (Frets 4–10)`:** Anchors your hand in the middle sweet spot (`Frets 4–10`) across all 12 keys by alternating 6th-string (`Form A`) and 5th-string (`Form B`) root families.\n"
+                "• **`Lower Comping Zone (Open–8th Fret)`:** *Comping* = jazz chord accompaniment; keeps all 12 keys in the warm lower half of the neck (`Open / Fret 0` up to `Fret 8`) by picking whichever root family sits closer to the nut (e.g., `C Major` moves down to Frets 2–5 `Form B`)."
             )
 
     # 2. 12-Key Circle Mode & Key Modulation

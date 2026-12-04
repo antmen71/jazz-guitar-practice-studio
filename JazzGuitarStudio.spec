@@ -4,6 +4,7 @@ from PyInstaller.utils.hooks import collect_all, collect_data_files
 datas = [
     ("ui", "ui"),
     ("assets", "assets"),
+    ("HELP.md", "."),
 ]
 binaries = []
 hiddenimports = [

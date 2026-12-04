@@ -39,6 +39,11 @@ class GuitarAudioJudge:
         self._write_pos: int = 0
         self._total_written: int = 0
         self._last_cb_perf: float = 0.0
+        self._stream_open_perf: float = 0.0
+        self._nonzero_seen: bool = False
+        self._zero_cb_streak: int = 0
+        self._last_auto_reopen_perf: float = 0.0
+        self._reopen_in_flight: bool = False
 
         self._rms_db: float = -90.0
         self._peak: float = 0.0
@@ -163,7 +168,13 @@ class GuitarAudioJudge:
             self._ring = np.zeros(int(sr * self._ring_seconds), dtype=np.float32)
             self._write_pos = 0
             self._total_written = 0
-            self._last_cb_perf = time.perf_counter()
+            now_init = time.perf_counter()
+            self._last_cb_perf = now_init
+            self._stream_open_perf = now_init
+            self._nonzero_seen = False
+            self._zero_cb_streak = 0
+            self._rms_db = -90.0
+            self._peak = 0.0
 
         def _audio_callback(indata: np.ndarray, frames: int, time_info, status) -> None:
             now_perf = time.perf_counter()
@@ -195,6 +206,11 @@ class GuitarAudioJudge:
                 self._write_pos = end_pos % buf_len
                 self._total_written += frames
                 self._last_cb_perf = now_perf
+                if pk > 1e-7:
+                    self._nonzero_seen = True
+                    self._zero_cb_streak = 0
+                else:
+                    self._zero_cb_streak += 1
                 self._rms_db = 0.65 * db + 0.35 * self._rms_db
                 self._peak = max(pk, self._peak * 0.75)
 
@@ -255,15 +271,79 @@ class GuitarAudioJudge:
                 "pass_threshold": self._pass_threshold,
             }
 
-    def get_level(self) -> dict[str, Any]:
+    def reconnect_stream(self) -> dict[str, Any]:
         with self._lock:
-            return {
+            dev_idx = self._device_index
+            ch_mode = self._channel_mode
+        return self.start_listening(device_index=dev_idx, channel_mode=ch_mode)
+
+    def _try_background_reopen(self) -> None:
+        with self._lock:
+            if self._reopen_in_flight or not self._listening:
+                return
+            self._reopen_in_flight = True
+            self._last_auto_reopen_perf = time.perf_counter()
+            dev_idx = self._device_index
+            ch_mode = self._channel_mode
+
+        def _worker() -> None:
+            try:
+                self.start_listening(device_index=dev_idx, channel_mode=ch_mode)
+            except Exception:
+                pass
+            finally:
+                with self._lock:
+                    self._reopen_in_flight = False
+
+        threading.Thread(target=_worker, daemon=True).start()
+
+    def get_level(self) -> dict[str, Any]:
+        now_perf = time.perf_counter()
+        need_reopen = False
+        warning_code = ""
+        with self._lock:
+            st_active = bool(self._stream is not None and getattr(self._stream, "active", False))
+            cb_age = now_perf - self._last_cb_perf
+            open_age = now_perf - self._stream_open_perf
+            stalled = self._listening and open_age > 0.8 and (not st_active or cb_age > 0.8)
+            digital_zero = self._listening and open_age > 1.2 and (not self._nonzero_seen) and (self._zero_cb_streak > 30)
+
+            if stalled:
+                warning_code = "stream_stalled"
+            elif digital_zero:
+                warning_code = "asio_zero_signal"
+
+            if warning_code and (now_perf - self._last_auto_reopen_perf) > 3.5 and not self._reopen_in_flight:
+                need_reopen = True
+
+            resp = {
                 "listening": self._listening,
                 "rms_db": round(self._rms_db, 1),
                 "peak": round(self._peak, 3),
                 "latency_ms": round(self._latency_ms, 1),
                 "pass_threshold": self._pass_threshold,
+                "stream_warning": warning_code,
+                "tuner": {"active": False, "note": "--", "hz": 0.0, "cents": 0.0, "conf": 0.0},
             }
+            should_tune = self._listening and (self._rms_db > -52.0) and not warning_code
+
+        if need_reopen:
+            self._try_background_reopen()
+        elif should_tune:
+            seg, sr = self._extract_recent_window(0.085, 0.085)
+            f0, conf = self._detect_f0_yin_fft(seg, sr, fmin=65.0, fmax=980.0)
+            if f0 > 0.0 and conf >= 0.62:
+                midi_float = 69.0 + 12.0 * math.log2(f0 / 440.0)
+                midi_round = int(round(midi_float))
+                cents = (midi_float - midi_round) * 100.0
+                resp["tuner"] = {
+                    "active": True,
+                    "note": midi_to_name(midi_round),
+                    "hz": round(f0, 1),
+                    "cents": round(cents, 1),
+                    "conf": round(conf, 2),
+                }
+        return resp
 
     def replay_last_take(self) -> dict[str, Any]:
         with self._lock:

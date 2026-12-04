@@ -405,15 +405,29 @@ function getBlockProgress(bid, modId = activeModuleId) {
   const mBlocks = getBlocksForModule(modId);
   const def = mBlocks.find(b => b.id === bid) || mBlocks[0];
   const scopedKey = `${modId}_${bid}`;
-  if (blocks[scopedKey]) return blocks[scopedKey];
-  // Backward-compatible migration for Module 1 existing progress!
-  if (modId === 'm1' && blocks[bid]) return blocks[bid];
-  return { bpm: def.startBpm, reps: 0, graduated: false };
+  const raw = blocks[scopedKey] || (modId === 'm1' ? blocks[bid] : null);
+  if (raw) {
+    // Strict Graduation Gate: only honor graduation if earned via Auto-Judge (verifiedByJudge === true)
+    const verifiedGrad = Boolean(raw.graduated && raw.verifiedByJudge);
+    return {
+      bpm: raw.bpm || def.startBpm,
+      reps: raw.reps || 0,
+      graduated: verifiedGrad,
+      verifiedByJudge: verifiedGrad
+    };
+  }
+  return { bpm: def.startBpm, reps: 0, graduated: false, verifiedByJudge: false };
 }
 
 function saveBlockProgress(bid, bpmVal, repsVal, gradVal, modId = activeModuleId) {
   if (!appStateCache.blocks) appStateCache.blocks = {};
-  appStateCache.blocks[`${modId}_${bid}`] = { bpm: bpmVal, reps: repsVal, graduated: gradVal };
+  const verified = Boolean(gradVal);
+  appStateCache.blocks[`${modId}_${bid}`] = {
+    bpm: bpmVal,
+    reps: repsVal,
+    graduated: verified,
+    verifiedByJudge: verified
+  };
   persistState();
 }
 
@@ -464,54 +478,91 @@ function getKeyLayout(keyObj) {
     return { shape: 'D2_4', r: u4 };
   }
   if (activeModuleId === 'm4') {
-    if (posMode === 'low') return keyObj.lowZone;
-    if (posMode === 'slide') return keyObj.slide;
-    return keyObj.zone;
+    // Module 4 (.4) is strictly Single-Zone Cross-String (Form A <-> Form B) — never Slide!
+    return posMode === 'low' ? keyObj.lowZone : keyObj.zone;
   }
   if (posMode === 'low') return keyObj.lowZone;
   return posMode === 'zone' ? keyObj.zone : keyObj.slide;
 }
 
 function getBoxBounds(layout) {
+  const isChordBlock = (activeBlockId === 'b1');
   if (layout.shape === 'D2_5') {
-    if (activeBlockId === 'b1') return { min: layout.r, max: layout.r + 4 };
-    if (layout.r === 0) return { min: 0, max: 4 };
-    return { min: Math.max(0, layout.r - 1), max: layout.r + 2 };
+    if (isChordBlock) return { min: layout.r, max: layout.r + 4 };
+    if (layout.r <= 1) return { min: 0, max: 4 };
+    return { min: layout.r - 1, max: layout.r + 3 };
   }
   if (layout.shape === 'D2_5_INV') {
+    if ( !isChordBlock && layout.r <= 1 ) return { min: 0, max: 4 };
     return { min: Math.max(0, layout.r - 1), max: layout.r + 3 };
   }
   if (layout.shape === 'D2_4') {
-    return { min: layout.r, max: layout.r + 3 };
-  }
-  if (layout.shape === 'D2_4_INV') {
+    if (isChordBlock) return { min: layout.r, max: layout.r + 3 };
+    if (layout.r === 0) return { min: 0, max: 4 };
     return { min: layout.r, max: layout.r + 4 };
   }
-  if (layout.r === 0) {
-    return { min: 0, max: activeBlockId === 'b1' ? 2 : 4 };
+  if (layout.shape === 'D2_4_INV') {
+    if (!isChordBlock && layout.r === 0) return { min: 0, max: 4 };
+    return { min: layout.r, max: layout.r + 4 };
   }
-  if (layout.r === 1 && activeBlockId === 'b1') {
+  if (layout.shape === 'B') {
+    if (isChordBlock) {
+      if (layout.r === 0) return { min: 0, max: 2 };
+      if (layout.r === 1) return { min: 0, max: 3 };
+      return { min: Math.max(0, layout.r - 1), max: layout.r + 2 };
+    }
+    if (layout.r <= 1) return { min: 0, max: 4 };
+    return { min: layout.r - 1, max: layout.r + 3 };
+  }
+  if (layout.r === 0) {
+    return { min: 0, max: isChordBlock ? 2 : 4 };
+  }
+  if (layout.r === 1 && isChordBlock) {
     return { min: 1, max: 3 };
   }
   return { min: Math.max(0, layout.r - 1), max: layout.r + 2 };
 }
 
-function getShapeBadgeLabel(layout, keyObj) {
-  if (activeBlockId !== 'b1') {
-    if (layout.shape === 'D2_5' || layout.shape === 'D2_5_INV') return `5th-STR ROOT BOX • ${keyObj.id} Major`;
-    if (layout.shape === 'D2_4' || layout.shape === 'D2_4_INV') return `TOP 4-STR (4-3-2-1) BOX • ${keyObj.id} Major`;
-    if (layout.shape === 'B') return `5th-STR ZONE BOX • ${keyObj.id} Major`;
-    return `6th-STR ROOT BOX • ${keyObj.id} Major`;
+function getShapeBadgeLabel(layout, keyObj, activeVoicingObj = null, activeChordName = '', isCompact = false) {
+  const zoneTag = activeModuleId === 'm4' ? ' [Zone A↔B]' : '';
+  if (activeBlockId === 'b1') {
+    if (activeVoicingObj && activeChordName) {
+      return isCompact
+        ? `${activeChordName} • ${activeVoicingObj.voicingTag}`
+        : `${activeChordName} • ${activeVoicingObj.voicingDetail}${zoneTag}`;
+    }
+    if (layout.shape === 'D2_5') return `PURE DROP-2 (5-4-3-2 Root/2nd) • ${keyObj.id} Major`;
+    if (layout.shape === 'D2_5_INV') return `PURE DROP-2 (5-4-3-2 2nd/Root) • ${keyObj.id} Major`;
+    if (layout.shape === 'D2_4') return `PURE DROP-2 (4-3-2-1 2nd/Root) • ${keyObj.id} Major`;
+    if (layout.shape === 'D2_4_INV') return `PURE DROP-2 (4-3-2-1 Root/2nd) • ${keyObj.id} Major`;
+    if (layout.shape === 'B') return `FORM B • 5th-Str Root (${keyObj.id} Major)${zoneTag}`;
+    return `FORM A • 6th-Str Drop-3 (${keyObj.id} Major)${zoneTag}`;
   }
-  if (layout.shape === 'D2_5') return `PURE DROP-2 (5-4-3-2 Root/2nd) • ${keyObj.id} Major`;
-  if (layout.shape === 'D2_5_INV') return `PURE DROP-2 (5-4-3-2 2nd/Root) • ${keyObj.id} Major`;
-  if (layout.shape === 'D2_4') return `PURE DROP-2 (4-3-2-1 2nd/Root) • ${keyObj.id} Major`;
-  if (layout.shape === 'D2_4_INV') return `PURE DROP-2 (4-3-2-1 Root/2nd) • ${keyObj.id} Major`;
-  if (layout.shape === 'B') return `FORM B • 5th-Str Root (${keyObj.id} Major)`;
-  return `FORM A • 6th-Str Drop-3 (${keyObj.id} Major)`;
+  if (activeBlockId === 'b2') {
+    const ch = activeChordName || [keyObj.ii, keyObj.V7, keyObj.I, keyObj.I][activeBarIdx];
+    return isCompact
+      ? `${ch} • 7th Arp (1-3-5-7)`
+      : `${ch} • 4-Note 7th Arpeggio Box (1–3–5–7)${zoneTag}`;
+  }
+  if (activeBlockId === 'b3') {
+    const modeNames = [
+      `${keyObj.ii} Dorian`,
+      `${keyObj.V7} Mixolydian`,
+      `${keyObj.I} Lydian (#4)`,
+      `${keyObj.I} Lydian (#4)`
+    ];
+    return isCompact ? modeNames[activeBarIdx] : `${modeNames[activeBarIdx]} • 7-Note Modal Box${zoneTag}`;
+  }
+  const ch4 = activeChordName || [keyObj.ii, keyObj.V7, keyObj.I, keyObj.I][activeBarIdx];
+  return isCompact
+    ? `★ ${ch4} • Guide Targets (3 & 7)`
+    : `★ ${ch4} • Trio Solo Guide-Tone Targets (3rd & 7th)${zoneTag}`;
 }
 
 function getShortShapeCode(layout) {
+  if (activeModuleId === 'm4') {
+    return `Z·${layout.shape}`;
+  }
   if (activeBlockId !== 'b1') {
     if (layout.shape === 'D2_5' || layout.shape === 'D2_5_INV') return '5thStr';
     if (layout.shape === 'D2_4' || layout.shape === 'D2_4_INV') return 'Top4';
@@ -719,6 +770,8 @@ function getVoicingsForKey(keyObj) {
       IName: keyObj.I,
       ii: {
         shapeText: `x - ${r+2} - ${r+4} - ${r+2} - ${r+3} - x`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–♭7–♭3 • Str 5-4-3-2)',
         notes: [
           mk(5, r + 2, 1, '1',  false),
           mk(4, r + 4, 3, '5',  false),
@@ -728,6 +781,8 @@ function getVoicingsForKey(keyObj) {
       },
       V: {
         shapeText: `x - ${r+2} - ${r+2} - ${r+1} - ${r+3} - x`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–3–♭7 • Str 5-4-3-2)',
         notes: [
           mk(5, r + 2, 2, '5',  false),
           mk(4, r + 2, 3, '1',  false),
@@ -737,6 +792,8 @@ function getVoicingsForKey(keyObj) {
       },
       I: {
         shapeText: `x - ${r} - ${r+2} - ${r+1} - ${r+2} - x`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–7–3 • Str 5-4-3-2)',
         notes: [
           mk(5, r,     fI1, '1', false),
           mk(4, r + 2, fI3, '5', false),
@@ -756,6 +813,8 @@ function getVoicingsForKey(keyObj) {
       IName: keyObj.I,
       ii: {
         shapeText: `x - ${r+2} - ${r+2} - ${r} - ${r+3} - x`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–♭3–♭7 • Str 5-4-3-2)',
         notes: [
           mk(5, r + 2, 2, '5',  false),
           mk(4, r + 2, 3, '1',  false),
@@ -765,6 +824,8 @@ function getVoicingsForKey(keyObj) {
       },
       V: {
         shapeText: `x - ${r} - ${r+2} - ${r} - ${r+2} - x`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–♭7–3 • Str 5-4-3-2)',
         notes: [
           mk(5, r,     1, '1',  false),
           mk(4, r + 2, 3, '5',  false),
@@ -774,6 +835,8 @@ function getVoicingsForKey(keyObj) {
       },
       I: {
         shapeText: `x - ${r} - ${r} - ${r-1} - ${r+2} - x`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–3–7 • Str 5-4-3-2)',
         notes: [
           mk(5, r,     2, '5', false),
           mk(4, r,     3, '1', false),
@@ -793,6 +856,8 @@ function getVoicingsForKey(keyObj) {
       IName: keyObj.I,
       ii: {
         shapeText: `x - x - ${r+2} - ${r+4} - ${r+3} - ${r+3}`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–♭7–♭3 • Str 4-3-2-1)',
         notes: [
           mk(4, r + 2, 1, '1',  false),
           mk(3, r + 4, 4, '5',  false),
@@ -802,6 +867,8 @@ function getVoicingsForKey(keyObj) {
       },
       V: {
         shapeText: `x - x - ${r+2} - ${r+2} - ${r+2} - ${r+3}`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–3–♭7 • Str 4-3-2-1)',
         notes: [
           mk(4, r + 2, 1, '5',  false),
           mk(3, r + 2, 1, '1',  false),
@@ -811,6 +878,8 @@ function getVoicingsForKey(keyObj) {
       },
       I: {
         shapeText: `x - x - ${r} - ${r+2} - ${r+2} - ${r+2}`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–7–3 • Str 4-3-2-1)',
         notes: [
           mk(4, r,     1, '1', false),
           mk(3, r + 2, 3, '5', false),
@@ -830,6 +899,8 @@ function getVoicingsForKey(keyObj) {
       IName: keyObj.I,
       ii: {
         shapeText: `x - x - ${r+2} - ${r+2} - ${r+1} - ${r+3}`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–♭3–♭7 • Str 4-3-2-1)',
         notes: [
           mk(4, r + 2, 2, '5',  false),
           mk(3, r + 2, 3, '1',  false),
@@ -839,6 +910,8 @@ function getVoicingsForKey(keyObj) {
       },
       V: {
         shapeText: `x - x - ${r} - ${r+2} - ${r+1} - ${r+2}`,
+        voicingTag: 'Drop-2 • Root Pos',
+        voicingDetail: 'Pure Drop-2 • Root Pos (1–5–♭7–3 • Str 4-3-2-1)',
         notes: [
           mk(4, r === 0 ? 0 : r, r === 0 ? 0 : 1, '1',  false),
           mk(3, r + 2, 3, '5',  false),
@@ -848,6 +921,8 @@ function getVoicingsForKey(keyObj) {
       },
       I: {
         shapeText: `x - x - ${r} - ${r} - ${r} - ${r+2}`,
+        voicingTag: 'Drop-2 • 2nd Inv',
+        voicingDetail: 'Pure Drop-2 • 2nd Inv (5–1–3–7 • Str 4-3-2-1)',
         notes: [
           mk(4, r,     r === 0 ? 0 : 1, '5', false),
           mk(3, r,     r === 0 ? 0 : 1, '1', false),
@@ -866,6 +941,8 @@ function getVoicingsForKey(keyObj) {
       IName: keyObj.IB,
       ii: {
         shapeText: `x - ${r+2} - ${r} - ${r+2} - ${r+2} - x`,
+        voicingTag: '5th-Str m9 • Root',
+        voicingDetail: '5th-Str Min9 (No 5th) • Root Pos (1–♭3–♭7–9 • Str 5-4-3-2)',
         notes: [
           mk(5, r + 2, 3, '1',  false),
           mk(4, r,     1, 'b3', true),
@@ -875,6 +952,8 @@ function getVoicingsForKey(keyObj) {
       },
       V: {
         shapeText: `${r} - x - ${r} - ${r+1} - ${r+2} - x`,
+        voicingTag: '6th-Str 13 • Root',
+        voicingDetail: '6th-Str Dom13 (No 5th) • Root Pos (1–♭7–3–13 • Str 6-4-3-2)',
         notes: [
           mk(6, r,     1, '1',  false),
           mk(4, r,     2, 'b7', true),
@@ -884,6 +963,8 @@ function getVoicingsForKey(keyObj) {
       },
       I: {
         shapeText: `x - ${r} - ${r-1} - ${r+1} - ${r} - x`,
+        voicingTag: '5th-Str Maj9 • Root',
+        voicingDetail: '5th-Str Maj9 (No 5th) • Root Pos (1–3–7–9 • Str 5-4-3-2)',
         notes: [
           mk(5, r,     2, '1',  false),
           mk(4, r - 1, 1, '3',  true),
@@ -906,6 +987,8 @@ function getVoicingsForKey(keyObj) {
     IName: keyObj.I,
     ii: {
       shapeText: `${r+2} - x - ${r+2} - ${r+2} - ${r+2} - x`,
+      voicingTag: 'Drop-3 • Root Pos',
+      voicingDetail: 'Drop-3 • Root Pos (1–♭7–♭3–5 • Str 6-4-3-2)',
       notes: [
         mk(6, r + 2, 2, '1',  false),
         mk(4, r + 2, 3, 'b7', true),
@@ -915,6 +998,8 @@ function getVoicingsForKey(keyObj) {
     },
     V: {
       shapeText: `x - ${r+2} - ${r+1} - ${r+2} - ${r+2} - x`,
+      voicingTag: '5th-Str Dom9 • Root',
+      voicingDetail: '5th-Str Dom9 (No 5th) • Root Pos (1–3–♭7–9 • Str 5-4-3-2)',
       notes: [
         mk(5, r + 2, 2, '1',  false),
         mk(4, r + 1, 1, '3',  true),
@@ -924,6 +1009,8 @@ function getVoicingsForKey(keyObj) {
     },
     I: {
       shapeText: `${r} - x - ${r+1} - ${r+1} - ${r} - x`,
+      voicingTag: 'Drop-3 • Root Pos',
+      voicingDetail: 'Drop-3 • Root Pos (1–7–3–5 • Str 6-4-3-2)',
       notes: [
         mk(6, r,     iF1, '1',  false),
         mk(4, r + 1, iF3, '7',  true),
@@ -941,6 +1028,8 @@ function getBoxMapForBar(keyObj, barIdx) {
   const sharp = keyObj.sharp;
   const map = new Map();
   const useLydian = (activeBlockId === 'b3' || activeBlockId === 'b4');
+  const isArpBlock = (activeBlockId === 'b2');
+  const isSoloBlock = (activeBlockId === 'b4');
   const maxString = (layout.shape === 'D2_4' || layout.shape === 'D2_4_INV') ? 4 : 6;
 
   for (let s = 1; s <= maxString; s++) {
@@ -956,29 +1045,35 @@ function getBoxMapForBar(keyObj, barIdx) {
         if (rel === 5)  { role = 'b3'; tier = 'guide'; }
         if (rel === 9)  { role = '5';  tier = 'chord'; }
         if (rel === 0)  { role = 'b7'; tier = 'guide'; }
-        if (rel === 4)  { role = '9';  tier = 'scale'; }
-        if (rel === 7)  { role = '11'; tier = 'scale'; }
-        if (rel === 11) { role = '6';  tier = 'scale'; }
+        if (!isArpBlock && rel === 4)  { role = '9';  tier = 'scale'; }
+        if (!isArpBlock && rel === 7)  { role = '11'; tier = 'scale'; }
+        if (!isArpBlock && rel === 11) { role = '6';  tier = 'scale'; }
       } else if (barIdx === 1) {
         if (rel === 7)  { role = '1';  tier = 'chord'; }
         if (rel === 11) { role = '3';  tier = 'guide'; }
         if (rel === 2)  { role = '5';  tier = 'chord'; }
         if (rel === 5)  { role = 'b7'; tier = 'guide'; }
-        if (rel === 9)  { role = '9';  tier = 'scale'; }
-        if (rel === 0)  { role = '11'; tier = 'scale'; }
-        if (rel === 4)  { role = '13'; tier = 'scale'; }
+        if (!isArpBlock && rel === 9)  { role = '9';  tier = 'scale'; }
+        if (!isArpBlock && rel === 0)  { role = '11'; tier = 'scale'; }
+        if (!isArpBlock && rel === 4)  { role = '13'; tier = 'scale'; }
       } else {
         if (rel === 0)  { role = '1';  tier = 'chord'; }
         if (rel === 4)  { role = '3';  tier = 'guide'; }
         if (rel === 7)  { role = '5';  tier = 'chord'; }
         if (rel === 11) { role = '7';  tier = 'guide'; }
-        if (rel === 2)  { role = '9';  tier = 'scale'; }
-        if (useLydian && rel === 6)  { role = '#4'; tier = 'lydian'; }
-        if (!useLydian && rel === 5) { role = '4';  tier = 'scale'; }
-        if (rel === 9)  { role = '6';  tier = 'scale'; }
+        if (!isArpBlock && rel === 2)  { role = '9';  tier = 'scale'; }
+        if (!isArpBlock && useLydian && rel === 6)  { role = '#4'; tier = 'lydian'; }
+        if (!isArpBlock && !useLydian && rel === 5) { role = '4';  tier = 'scale'; }
+        if (!isArpBlock && rel === 9)  { role = '6';  tier = 'scale'; }
       }
 
       if (role) {
+        if (isSoloBlock) {
+          if (tier === 'guide') tier = 'solo-target';
+          else if (tier === 'chord') tier = 'solo-chord';
+          else if (tier === 'lydian') tier = 'solo-lydian';
+          else tier = 'solo-pass';
+        }
         const nm = midiName(midi, rel === 6 ? true : sharp);
         map.set(`${s}-${f}`, { s, f, midi, finger, role, tier, ...nm });
       }
@@ -1787,6 +1882,7 @@ function schedulerTick() {
     if (pendingChorusBoundary) {
       pendingChorusBoundary = false;
       const finishedRec = activeChorusRecord;
+      if (finishedRec) finishedRec.boundaryResolved = true;
       activeChorusRecord = null;
 
       if (practiceLoopMode === 'circle') {
@@ -1869,6 +1965,7 @@ function schedulerTick() {
         expectedEndAudioTime: nextSubTime + 16 * quarterSec,
         evalTriggered: false,
         gateDecision: null,
+        boundaryResolved: false,
         events: []
       };
     }
@@ -1998,7 +2095,7 @@ function uiLoop() {
       syncBpmReadouts();
       const b = getBlockObj();
       const cur = getBlockProgress(b.id);
-      saveBlockProgress(b.id, bpm, cleanReps, cur.graduated || bpm >= b.goalBpm);
+      saveBlockProgress(b.id, bpm, cleanReps, cur.graduated);
       renderGradStatus();
       renderBlockTabs();
     }
@@ -2109,9 +2206,11 @@ window.setBpm = function(val) {
   syncBpmReadouts();
   const b = getBlockObj();
   const cur = getBlockProgress(b.id);
-  saveBlockProgress(b.id, bpm, cleanReps, cur.graduated || bpm > b.goalBpm);
+  // Strict Graduation Gate: changing tempo NEVER sets graduated = true!
+  saveBlockProgress(b.id, bpm, cleanReps, cur.graduated);
   renderGradStatus();
   renderBlockTabs();
+  renderTopDrillSelect();
   updateAiContextBar();
 };
 
@@ -2121,30 +2220,52 @@ window.adjustBpm = function(delta) {
   renderRepDots();
 };
 
-window.markCleanRep = function() {
+window.markCleanRep = function(fromAutoJudge = false) {
   ensureAudio();
   const b = getBlockObj();
+  const cur = getBlockProgress(b.id);
   cleanReps++;
-  playArchtopNote(64 + cleanReps * 2, audioCtx.currentTime, 0.25, 0.20);
+  playArchtopNote(64 + Math.min(4, cleanReps) * 2, audioCtx.currentTime, 0.25, 0.20);
 
   if (cleanReps >= 3) {
     if (bpm >= b.goalBpm) {
-      saveBlockProgress(b.id, bpm, 3, true);
+      if (fromAutoJudge === true) {
+        saveBlockProgress(b.id, bpm, 3, true);
+      } else {
+        cleanReps = 3;
+        saveBlockProgress(b.id, bpm, 3, cur.graduated);
+      }
       renderRepDots();
       renderGradStatus();
       renderBlockTabs();
+      renderTopDrillSelect();
       return;
     } else {
       cleanReps = 0;
       setBpm(Math.min(160, bpm + 5));
     }
   } else {
-    const cur = getBlockProgress(b.id);
     saveBlockProgress(b.id, bpm, cleanReps, cur.graduated);
   }
   renderRepDots();
   renderGradStatus();
   renderBlockTabs();
+  renderTopDrillSelect();
+};
+
+window.resetCurrentDrillProgress = function() {
+  const b = getBlockObj();
+  cleanReps = 0;
+  bpm = b.startBpm;
+  schedBpm = bpm;
+  saveBlockProgress(b.id, bpm, 0, false);
+  document.getElementById('bpm-slider').value = bpm;
+  syncBpmReadouts();
+  renderRepDots();
+  renderGradStatus();
+  renderBlockTabs();
+  renderTopDrillSelect();
+  updateAiContextBar();
 };
 
 window.markStumble = function() {
@@ -2202,9 +2323,8 @@ function renderTopDrillSelect() {
           { val: 'low',   txt: 'Lower Treble Zone (4-3-2-1 • Frets 0–7)' }
         ],
         m4: [
-          { val: 'zone',  txt: 'Central Cross-Comping Zone (6th/5th • Frets 4–10)' },
-          { val: 'low',   txt: 'Lower Cross-Comping Zone (6th/5th • Frets 0–8)' },
-          { val: 'slide', txt: 'Full-Neck 6th-Str Drop-3 Reference (Frets 0–13)' }
+          { val: 'zone',  txt: 'Central Cross-Comping Zone (Form A ↔ Form B • Frets 4–10)' },
+          { val: 'low',   txt: 'Lower Cross-Comping Zone (Form A ↔ Form B • Frets 0–8)' }
         ]
       },
       b2: {
@@ -2224,9 +2344,8 @@ function renderTopDrillSelect() {
           { val: 'low',   txt: 'Lower Top 4-Str Arpeggio Zone (Frets 0–7)' }
         ],
         m4: [
-          { val: 'zone',  txt: 'Central 12-Key Arpeggio Zone (Frets 4–10)' },
-          { val: 'low',   txt: 'Lower 12-Key Arpeggio Zone (Frets 0–8)' },
-          { val: 'slide', txt: 'Full-Neck 6th-Str Arpeggio Boxes (Frets 0–13)' }
+          { val: 'zone',  txt: 'Central 12-Key Arpeggio Zone (Form A ↔ Form B • Frets 4–10)' },
+          { val: 'low',   txt: 'Lower 12-Key Arpeggio Zone (Form A ↔ Form B • Frets 0–8)' }
         ]
       },
       b3: {
@@ -2246,9 +2365,8 @@ function renderTopDrillSelect() {
           { val: 'low',   txt: 'Lower Top 4-Str Modal Zone (Frets 0–7)' }
         ],
         m4: [
-          { val: 'zone',  txt: 'Central 12-Key Modal Scale Zone (Frets 4–10)' },
-          { val: 'low',   txt: 'Lower 12-Key Modal Scale Zone (Frets 0–8)' },
-          { val: 'slide', txt: 'Full-Neck 6th-Str Modal Boxes (Frets 0–13)' }
+          { val: 'zone',  txt: 'Central 12-Key Modal Scale Zone (Form A ↔ Form B • Frets 4–10)' },
+          { val: 'low',   txt: 'Lower 12-Key Modal Scale Zone (Form A ↔ Form B • Frets 0–8)' }
         ]
       },
       b4: {
@@ -2268,12 +2386,14 @@ function renderTopDrillSelect() {
           { val: 'low',   txt: 'Lower Top 4-Str Soloing Zone (Frets 0–7)' }
         ],
         m4: [
-          { val: 'zone',  txt: 'Central 12-Key Trio Soloing Zone (Frets 4–10)' },
-          { val: 'low',   txt: 'Lower 12-Key Trio Soloing Zone (Frets 0–8)' },
-          { val: 'slide', txt: 'Full-Neck 6th-Str Soloing Boxes (Frets 0–13)' }
+          { val: 'zone',  txt: 'Central 12-Key Trio Soloing Zone (Form A ↔ Form B • Frets 4–10)' },
+          { val: 'low',   txt: 'Lower 12-Key Trio Soloing Zone (Form A ↔ Form B • Frets 0–8)' }
         ]
       }
     };
+    if (activeModuleId === 'm4' && posMode === 'slide') {
+      posMode = 'zone';
+    }
     const blkMap = neckMatrix[activeBlockId] || neckMatrix.b1;
     const mOpts = blkMap[activeModuleId] || blkMap.m1;
     posSel.innerHTML = mOpts.map(o =>
@@ -2287,6 +2407,9 @@ window.selectModule = function(modId) {
   if (isPlaying) stopPlayback();
   activeModuleId = modId;
   perBlockModule[activeBlockId] = modId;
+  if (modId === 'm4' && posMode === 'slide') {
+    posMode = 'zone';
+  }
 
   const b = getBlockObj();
   const prog = getBlockProgress(activeBlockId, modId);
@@ -2304,6 +2427,13 @@ window.selectModule = function(modId) {
   buildBlockEvents();
   renderAll();
   updateAiContextBar();
+};
+
+window.toggleHelpModal = function() {
+  const bd = document.getElementById('help-backdrop');
+  if (!bd) return;
+  const opening = !bd.classList.contains('open');
+  bd.classList.toggle('open', opening);
 };
 
 window.toggleRoadmapModal = function() {
@@ -2424,6 +2554,8 @@ window.setUiScale = function(px) {
   const numPx = Number(px) || 16;
   uiScalePx = validScales.includes(numPx) ? numPx : 16;
   document.documentElement.style.setProperty('--ui-scale', `${uiScalePx}px`);
+  const zoomTag = uiScalePx >= 20.5 ? '130' : (uiScalePx >= 18 ? '115' : (uiScalePx <= 15 ? '90' : '100'));
+  document.body.setAttribute('data-zoom', zoomTag);
   const zSel = document.getElementById('select-zoom');
   if (zSel) zSel.value = String(uiScalePx);
   persistState();
@@ -2440,17 +2572,39 @@ window.toggleBoxZoom = function() {
 let prePortraitZoomBox = null;
 let prePortraitScalePx = null;
 
+function clearPortraitUiState() {
+  const btn = document.getElementById('btn-portrait-916');
+  const wasPortrait = document.body.classList.contains('portrait-916') || (btn && btn.classList.contains('active-916'));
+  document.body.classList.remove('portrait-916');
+  if (btn) {
+    btn.classList.remove('active-916');
+    btn.textContent = '📱 9:16';
+  }
+  if (wasPortrait) {
+    if (prePortraitScalePx !== null) {
+      document.documentElement.style.setProperty('--ui-scale', `${prePortraitScalePx}px`);
+      prePortraitScalePx = null;
+    }
+    if (prePortraitZoomBox !== null) {
+      zoomBoxOnly = prePortraitZoomBox;
+      document.getElementById('btn-box-zoom').classList.toggle('active', zoomBoxOnly);
+      document.getElementById('fretboard-section').classList.toggle('zoom-box-mode', zoomBoxOnly);
+      prePortraitZoomBox = null;
+    }
+  }
+}
+
 window.togglePortrait916 = function() {
   if (window.pywebview && window.pywebview.api && window.pywebview.api.toggle_portrait_916) {
     window.pywebview.api.toggle_portrait_916().then(res => {
       const btn = document.getElementById('btn-portrait-916');
       const isP = Boolean(res && res.portrait);
-      document.body.classList.toggle('portrait-916', isP);
-      if (btn) {
-        btn.classList.toggle('active-916', isP);
-        btn.textContent = isP ? '🖥️ 16:9' : '📱 9:16';
-      }
       if (isP) {
+        document.body.classList.add('portrait-916');
+        if (btn) {
+          btn.classList.add('active-916');
+          btn.textContent = '🖥️ 16:9';
+        }
         prePortraitZoomBox = zoomBoxOnly;
         prePortraitScalePx = uiScalePx;
         document.documentElement.style.setProperty('--ui-scale', '15px');
@@ -2458,6 +2612,7 @@ window.togglePortrait916 = function() {
         document.getElementById('btn-box-zoom').classList.add('active');
         document.getElementById('fretboard-section').classList.add('zoom-box-mode');
         setTimeout(() => {
+          renderCirclePanel();
           renderFretboard();
           const progEl = document.getElementById('progression-deck-card');
           if (progEl) {
@@ -2466,15 +2621,9 @@ window.togglePortrait916 = function() {
           }
         }, 120);
       } else {
-        if (prePortraitScalePx !== null) {
-          document.documentElement.style.setProperty('--ui-scale', `${prePortraitScalePx}px`);
-        }
-        if (prePortraitZoomBox !== null) {
-          zoomBoxOnly = prePortraitZoomBox;
-          document.getElementById('btn-box-zoom').classList.toggle('active', zoomBoxOnly);
-          document.getElementById('fretboard-section').classList.toggle('zoom-box-mode', zoomBoxOnly);
-        }
+        clearPortraitUiState();
         setTimeout(() => {
+          renderCirclePanel();
           renderFretboard();
           window.scrollTo({ top: 0, behavior: 'smooth' });
         }, 120);
@@ -2484,12 +2633,31 @@ window.togglePortrait916 = function() {
 };
 
 window.addEventListener('resize', () => {
+  if (window.innerWidth >= window.innerHeight && document.body.classList.contains('portrait-916')) {
+    clearPortraitUiState();
+  }
+  renderCirclePanel();
+  renderFretboard();
+});
+
+document.addEventListener('fullscreenchange', () => {
+  if (window.innerWidth >= window.innerHeight) {
+    clearPortraitUiState();
+  }
+  renderCirclePanel();
   renderFretboard();
 });
 
 window.requestAppFullscreen = function() {
+  clearPortraitUiState();
   if (window.pywebview && window.pywebview.api && window.pywebview.api.toggle_fullscreen) {
-    window.pywebview.api.toggle_fullscreen();
+    window.pywebview.api.toggle_fullscreen().then(() => {
+      setTimeout(() => {
+        if (window.innerWidth >= window.innerHeight) clearPortraitUiState();
+        renderCirclePanel();
+        renderFretboard();
+      }, 150);
+    }).catch(() => {});
   } else if (!document.fullscreenElement) {
     document.documentElement.requestFullscreen().catch(() => {});
   } else {
@@ -2643,24 +2811,31 @@ function renderCirclePanel() {
   const curLay = getKeyLayout(curKeyObj);
   const curBnd = getBoxBounds(curLay);
 
+  const isCompactPortrait = window.innerWidth <= 720;
   if (badgeEl) {
     badgeEl.className = isCircle ? 'circle-mode-badge gold' : 'circle-mode-badge';
     if (isCircle) {
-      const ordLbl = circleOrderMode === 'fourths' ? '4ths' : (circleOrderMode === 'fifths' ? '5ths' : 'Random');
+      const ordLbl = circleOrderMode === 'fourths' ? '4ths' : (circleOrderMode === 'fifths' ? '5ths' : 'Rnd');
       const unitShort = circleUnitMode === 'chorus'
-        ? `${circleChorusesPerKey} ${circleChorusesPerKey === 1 ? 'Chorus' : 'Choruses'}`
+        ? (isCompactPortrait ? `${circleChorusesPerKey}c` : `${circleChorusesPerKey} ${circleChorusesPerKey === 1 ? 'Chorus' : 'Choruses'}`)
         : `${circleMinutesPerKey}m`;
-      badgeEl.textContent = `🔄 12-Key Circle (${ordLbl} • ${unitShort})`;
+      badgeEl.textContent = isCompactPortrait
+        ? `🔄 Circle (${ordLbl}•${unitShort})`
+        : `🔄 12-Key Circle (${circleOrderMode === 'random' ? 'Random' : ordLbl} • ${unitShort})`;
     } else {
-      badgeEl.textContent = '🎯 Single Key Loop';
+      badgeEl.textContent = isCompactPortrait ? '🎯 Single Key' : '🎯 Single Key Loop';
     }
   }
   if (sumKeyEl) {
     if (isCircle && isPlaying) {
       const nextIdxC = (uiCircleIdx + 1) % uiCircleOrder.length;
-      sumKeyEl.textContent = `Key ${uiCircleIdx + 1}/12: ${curKeyObj.id} Major (Frets ${curBnd.min}–${curBnd.max} • ${getShortShapeCode(curLay)})  ➔  Next: ${uiCircleOrder[nextIdxC]}`;
+      sumKeyEl.textContent = isCompactPortrait
+        ? `${curKeyObj.id} (Fr ${curBnd.min}–${curBnd.max}) ➔ ${uiCircleOrder[nextIdxC]}`
+        : `Key ${uiCircleIdx + 1}/12: ${curKeyObj.id} Major (Frets ${curBnd.min}–${curBnd.max} • ${getShortShapeCode(curLay)})  ➔  Next: ${uiCircleOrder[nextIdxC]}`;
     } else {
-      sumKeyEl.textContent = `Key: ${curKeyObj.id} Major (Frets ${curBnd.min}–${curBnd.max} • ${getShortShapeCode(curLay)})`;
+      sumKeyEl.textContent = isCompactPortrait
+        ? `${curKeyObj.id} Maj (Fr ${curBnd.min}–${curBnd.max})`
+        : `Key: ${curKeyObj.id} Major (Frets ${curBnd.min}–${curBnd.max} • ${getShortShapeCode(curLay)})`;
     }
   }
   if (compactWarn) {
@@ -2802,34 +2977,72 @@ function renderGradStatus() {
   const b = getBlockObj();
   const prog = getBlockProgress(b.id);
   const el = document.getElementById('grad-status');
-  if (prog.graduated || (bpm >= b.goalBpm && cleanReps >= 3)) {
+  if (!el) return;
+  if (prog.graduated && prog.verifiedByJudge) {
     el.className = 'grad-status done';
-    el.textContent = `🏆 GRADUATED (${prog.bpm || bpm} BPM)! Ready to advance to the next drill or block.`;
+    el.textContent = `🏆 GRADUATED (Auto-Judge Verified at ${prog.bpm || bpm} BPM)! Ready for next drill/block.`;
+  } else if (bpm >= b.goalBpm) {
+    if (autoJudgeEnabled) {
+      el.className = 'grad-status ready-judge';
+      el.textContent = `🎯 At target tempo (${bpm}/${b.goalBpm} BPM)! Pass ${Math.max(1, 3 - cleanReps)} more Auto-Judge chorus(es) to earn 🏆 GRADUATED.`;
+    } else {
+      el.className = 'grad-status ready-judge';
+      el.textContent = `🎯 Target tempo (${bpm}/${b.goalBpm} BPM) — Turn ON 🎙️ Auto-Judge (J) & pass 3 clean choruses to earn 🏆 GRADUATED!`;
+    }
   } else {
     const rem = Math.max(0, b.goalBpm - bpm);
     el.className = 'grad-status';
-    el.textContent = rem > 0
-      ? `Remaining to graduation target (${b.goalBpm} BPM): +${rem} BPM`
-      : `At target tempo (${b.goalBpm} BPM)! ${3 - cleanReps} clean rep(s) left to graduate.`;
+    el.textContent = `Remaining to target (${b.goalBpm} BPM): +${rem} BPM • 🏆 Graduation requires 🎙️ Auto-Judge`;
   }
 }
 
 function renderBars() {
   const k = getKeyObj();
   const v = getVoicingsForKey(k);
+  const isB1 = activeBlockId === 'b1';
+  const isB2 = activeBlockId === 'b2';
+  const isB4 = activeBlockId === 'b4';
+  const gNames = notesArr => notesArr.filter(n => n.isGuide).map(n => n.name).join(' & ');
+
   const bars = [
-    { idx: 0, chord: activeBlockId === 'b1' ? v.iiName : k.ii, shape: v.ii.shapeText, roman: 'ii7 • Dorian' },
-    { idx: 1, chord: activeBlockId === 'b1' ? v.VName  : k.V7, shape: v.V.shapeText,  roman: 'V7 • Mixolydian' },
-    { idx: 2, chord: activeBlockId === 'b1' ? v.IName  : k.I,  shape: v.I.shapeText,  roman: 'IMaj7 • Lydian (#4)' },
-    { idx: 3, chord: activeBlockId === 'b1' ? v.IName  : k.I,  shape: v.I.shapeText,  roman: 'IMaj7 • Turnaround' }
+    {
+      idx: 0,
+      chord: isB1 ? v.iiName : k.ii,
+      shape: v.ii.shapeText,
+      voicing: v.ii.voicingTag,
+      roman: isB2 ? 'ii7 • 7th Arpeggio' : (isB4 ? `ii7 • Targets: ${gNames(v.ii.notes)}` : 'ii7 • Dorian')
+    },
+    {
+      idx: 1,
+      chord: isB1 ? v.VName : k.V7,
+      shape: v.V.shapeText,
+      voicing: v.V.voicingTag,
+      roman: isB2 ? 'V7 • 7th Arpeggio' : (isB4 ? `V7 • Targets: ${gNames(v.V.notes)}` : 'V7 • Mixolydian')
+    },
+    {
+      idx: 2,
+      chord: isB1 ? v.IName : k.I,
+      shape: v.I.shapeText,
+      voicing: v.I.voicingTag,
+      roman: isB2 ? 'IMaj7 • 7th Arpeggio' : (isB4 ? `IMaj7 • Targets: ${gNames(v.I.notes)}` : 'IMaj7 • Lydian (#4)')
+    },
+    {
+      idx: 3,
+      chord: isB1 ? v.IName : k.I,
+      shape: v.I.shapeText,
+      voicing: v.I.voicingTag,
+      roman: isB2 ? 'IMaj7 • Resolve (3rd)' : (isB4 ? `IMaj7 • Targets: ${gNames(v.I.notes)}` : 'IMaj7 • Turnaround')
+    }
   ];
   document.getElementById('bar-cards').innerHTML = bars.map(b => {
     const on = b.idx === activeBarIdx;
     const compactShape = String(b.shape || '').replace(/\s*-\s*/g, '-');
+    const voicingHtml = isB1 ? `<div class="bar-voicing">${b.voicing}</div>` : '';
     return `<button onclick="onBarClick(${b.idx})" class="bar-card ${on ? 'active' : ''}">
       <div class="bar-num">BAR ${b.idx + 1} (${k.id} Major)</div>
       <div class="bar-chord">${b.chord}</div>
       <div class="bar-shape">${compactShape}</div>
+      ${voicingHtml}
       <div class="bar-roman">${b.roman}</div>
     </button>`;
   }).join('');
@@ -2842,10 +3055,20 @@ function renderFretboard() {
   const bnd = getBoxBounds(layout);
   const boxMin = bnd.min;
   const boxMax = bnd.max;
+  const isNarrowPortrait = window.innerWidth <= 720;
+
+  const voicings = getVoicingsForKey(keyObj);
+  const barVoicingObjs = [voicings.ii, voicings.V, voicings.I, voicings.I];
+  const barChordNames = activeBlockId === 'b1'
+    ? [voicings.iiName, voicings.VName, voicings.IName, voicings.IName]
+    : [keyObj.ii, keyObj.V7, keyObj.I, keyObj.I];
+  const curVoicingObj = barVoicingObjs[activeBarIdx];
+  const curChordName = barChordNames[activeBarIdx];
 
   const famBadge = document.getElementById('shape-family-badge');
-  famBadge.className = (layout.shape === 'A') ? 'shape-family-badge kalip-a' : 'shape-family-badge kalip-b';
-  famBadge.textContent = getShapeBadgeLabel(layout, keyObj);
+  const isAltColor = (layout.shape !== 'A') || (activeBlockId === 'b1' && activeBarIdx === 1 && layout.shape === 'A') || activeBlockId === 'b4';
+  famBadge.className = isAltColor ? 'shape-family-badge kalip-b' : 'shape-family-badge kalip-a';
+  famBadge.textContent = getShapeBadgeLabel(layout, keyObj, curVoicingObj, curChordName, isNarrowPortrait);
 
   let nextMin = -1;
   let nextMax = -1;
@@ -2864,14 +3087,37 @@ function renderFretboard() {
     fretEnd = Math.min(15, boxMax + 1);
   }
   const fretCount = fretEnd - fretStart + 1;
-  const isNarrowPortrait = window.innerWidth <= 720;
   const strColW = isNarrowPortrait ? '44px' : '64px';
   const minFretW = zoomBoxOnly ? (isNarrowPortrait ? '0px' : '78px') : '48px';
   const gridCols = `${strColW} repeat(${fretCount}, minmax(${minFretW}, 1fr))`;
 
   const boxMap = getBoxMapForBar(keyObj, activeBarIdx);
-  const voicings = getVoicingsForKey(keyObj);
-  const barVoicingNotes = [voicings.ii.notes, voicings.V.notes, voicings.I.notes, voicings.I.notes][activeBarIdx];
+  const barVoicingNotes = curVoicingObj.notes;
+
+  const legendItemsEl = document.querySelector('.legend-items');
+  if (legendItemsEl) {
+    if (activeBlockId === 'b1') {
+      legendItemsEl.innerHTML = `
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-gold);border:2px solid #fde68a;"></span><strong>Guide Tones (3rd &amp; 7th)</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-blue-dark);border:2px solid #7dd3fc;"></span><span>Root / 5th / 9th / 13th</span></span>`;
+    } else if (activeBlockId === 'b2') {
+      legendItemsEl.innerHTML = `
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-gold);border:2px solid #fde68a;"></span><strong>Guide Tones (3rd &amp; 7th)</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-blue-dark);border:2px solid #7dd3fc;"></span><span>Arpeggio Root &amp; 5th (Pure 1–3–5–7)</span></span>`;
+    } else if (activeBlockId === 'b4') {
+      legendItemsEl.innerHTML = `
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-gold);border:2px solid #fef08a;box-shadow:0 0 6px #f59e0b;"></span><strong>★ Primary Solo Targets (3rd &amp; 7th)</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-blue-dark);border:1.5px solid #7dd3fc;"></span><span>Chord Anchors (1 &amp; 5)</span></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#0f172a;border:1.5px dashed var(--accent-blue);"></span><span>Passing Scale Tones</span></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#3b0764;border:1.5px dashed var(--accent-purple);"></span><span>Lydian #4 Color</span></span>`;
+    } else {
+      legendItemsEl.innerHTML = `
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-gold);border:2px solid #fde68a;"></span><strong>Guide Tones (3 &amp; 7)</strong></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:var(--accent-blue-dark);border:2px solid #7dd3fc;"></span><span>Root &amp; 5th</span></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#111827;border:2px solid var(--accent-blue);"></span><span>Modal Tensions (9, 11, 13)</span></span>
+        <span class="legend-item"><span class="legend-swatch" style="background:#3b0764;border:2px solid var(--accent-purple);"></span><span>Lydian #4 Color</span></span>`;
+    }
+  }
 
   const activeNotesMap = new Map();
   if (activeEventIdx >= 0 && currentEvents[activeEventIdx]) {
@@ -3063,6 +3309,27 @@ function renderJudgeBarUI() {
   document.getElementById('chk-judge-mute-lead').checked = autoJudgeMuteLead;
 }
 
+let judgeStreamWarnActive = false;
+
+function updateJudgeMiniHud(dbVal, warnCode) {
+  const hud = document.getElementById('judge-mini-hud');
+  if (!hud) return;
+  const showHud = autoJudgeEnabled && window.innerWidth <= 720;
+  hud.classList.toggle('visible', showHud);
+  if (!showHud) return;
+  if (warnCode) {
+    hud.style.borderColor = '#fbbf24';
+    hud.style.color = '#fde68a';
+    hud.textContent = '⚠ Judge: No Signal';
+  } else {
+    hud.style.borderColor = '#34d399';
+    hud.style.color = '#6ee7b7';
+    const dbStr = dbVal <= -85 ? '-∞dB' : `${Math.round(dbVal)}dB`;
+    const scStr = lastJudgeReport && typeof lastJudgeReport.score === 'number' ? ` • ${lastJudgeReport.score}%` : '';
+    hud.textContent = `🎙️ ${dbStr}${scStr}`;
+  }
+}
+
 function startMeterPolling() {
   if (judgeMeterTimer) clearInterval(judgeMeterTimer);
   judgeMeterTimer = setInterval(() => {
@@ -3073,10 +3340,78 @@ function startMeterPolling() {
       const pct = Math.max(0, Math.min(100, ((db + 68) / 62) * 100));
       const fill = document.getElementById('judge-meter-fill');
       const txt = document.getElementById('judge-db-readout');
+      const recBtn = document.getElementById('btn-judge-reconnect');
+      const sumEl = document.getElementById('judge-summary-text');
       if (fill) fill.style.width = `${pct.toFixed(1)}%`;
       if (txt) txt.textContent = db <= -85 ? '-∞ dB' : `${Math.round(db)} dB`;
+
+      const warn = st.stream_warning || '';
+      if (recBtn) recBtn.classList.toggle('warn-pulse', Boolean(warn));
+      updateJudgeMiniHud(db, warn);
+      updateTunerUI(st.tuner);
+
+      if (warn && !isCalibrating && sumEl) {
+        judgeStreamWarnActive = true;
+        sumEl.className = 'judge-summary-text fail';
+        sumEl.textContent = '⚠ No audio signal from interface — a DAW (e.g. Cubase ASIO) may be locking the driver/sample rate. Close DAW (or enable "Release Driver in Background") or click 🔄 Reconnect.';
+      } else if (!warn && judgeStreamWarnActive && !isCalibrating && sumEl) {
+        judgeStreamWarnActive = false;
+        sumEl.className = 'judge-summary-text pass';
+        sumEl.textContent = '🟢 Audio input signal restored — press Space & play along!';
+      }
     }).catch(() => {});
   }, 110);
+}
+
+window.reconnectAudioJudge = function() {
+  if (!(window.pywebview && window.pywebview.api)) return;
+  const apiFn = window.pywebview.api.reconnect_guitar_listener
+    ? () => window.pywebview.api.reconnect_guitar_listener()
+    : () => window.pywebview.api.start_guitar_listener(autoJudgeDeviceIdx, autoJudgeChannel);
+  populateAudioInputs().then(() => apiFn()).then(res => {
+    const sumEl = document.getElementById('judge-summary-text');
+    if (res && res.ok) {
+      judgeStreamWarnActive = false;
+      if (sumEl) {
+        sumEl.className = 'judge-summary-text pass';
+        sumEl.textContent = `🟢 Reconnected to ${res.device_name} (${res.samplerate} Hz) — pluck a string to check Signal!`;
+      }
+    } else if (sumEl) {
+      sumEl.className = 'judge-summary-text fail';
+      sumEl.textContent = `⚠ Reconnect failed: ${(res && res.error) ? res.error : 'Close any exclusive ASIO DAW first.'}`;
+    }
+  }).catch(() => {});
+};
+
+function updateTunerUI(t) {
+  const noteEl = document.getElementById('tuner-note');
+  const needleEl = document.getElementById('tuner-needle');
+  const centsEl = document.getElementById('tuner-cents');
+  const hzEl = document.getElementById('tuner-hz');
+  if (!noteEl || !needleEl || !centsEl || !hzEl) return;
+
+  if (!t || !t.active) {
+    noteEl.textContent = '--';
+    noteEl.className = 'tuner-note';
+    needleEl.style.left = '50%';
+    needleEl.className = 'tuner-needle';
+    centsEl.textContent = '0¢';
+    hzEl.textContent = '-- Hz';
+    return;
+  }
+
+  const c = Math.max(-50, Math.min(50, Number(t.cents) || 0));
+  const absC = Math.abs(c);
+  const stateCls = absC <= 5 ? 'in-tune' : (absC <= 15 ? 'near' : 'off');
+  const pct = 50 + (c / 50) * 46;
+
+  noteEl.textContent = t.note || '--';
+  noteEl.className = `tuner-note ${stateCls}`;
+  needleEl.style.left = `${pct.toFixed(1)}%`;
+  needleEl.className = `tuner-needle active ${stateCls}`;
+  const sign = c > 0 ? '+' : '';
+  centsEl.textContent = absC <= 5 ? `${sign}${Math.round(c)}¢ OK` : `${sign}${Math.round(c)}¢`;
+  hzEl.textContent = `${Number(t.hz || 0).toFixed(1)} Hz`;
 }
 
 function stopMeterPolling() {
@@ -3085,6 +3420,7 @@ function stopMeterPolling() {
   const txt = document.getElementById('judge-db-readout');
   if (fill) fill.style.width = '0%';
   if (txt) txt.textContent = '-90 dB';
+  updateTunerUI(null);
 }
 
 window.toggleAutoJudge = function() {
@@ -3198,13 +3534,46 @@ function renderJudgeScorecard(res, recKeyId) {
     sumEl.textContent = res.summary || '⏸ Listening — play along on guitar to grade chorus (zero penalty).';
   } else if (res.passed) {
     sumEl.className = 'judge-summary-text pass';
-    const modeNote = practiceLoopMode === 'circle'
-      ? (autoJudgeHoldKey ? `✓ ${recKeyId} Major Passed (${res.score}%) — Advancing key!` : `✓ ${recKeyId} Major Clean (${res.score}%)!`)
-      : `✓ CLEAN CHORUS (${res.score}% >= ${autoJudgeThreshold}%) — Clean Rep (+1) logged!`;
+    let modeNote = '';
+    if (practiceLoopMode === 'circle') {
+      const nextKeyName = peekNextCircleKeyId();
+      const advTxt = nextKeyName ? `Advancing to ${nextKeyName} Major!` : 'Completing 12-Key Circle!';
+      if (circleUnitMode === 'chorus') {
+        if (autoJudgeHoldKey) {
+          const doneClean = cleanChorusesInKey + 1;
+          const reqClean = circleChorusesPerKey;
+          if (doneClean >= reqClean) {
+            const countLbl = reqClean > 1 ? ` (${doneClean}/${reqClean} Clean • ${res.score}%)` : ` (${res.score}%)`;
+            modeNote = `✓ ${recKeyId} Major Passed${countLbl} — ${advTxt}`;
+          } else {
+            const rem = reqClean - doneClean;
+            modeNote = `✓ ${recKeyId} Major — Clean Chorus ${doneClean}/${reqClean} (${res.score}%) • Play ${rem} more clean ${rem === 1 ? 'chorus' : 'choruses'} to pass key!`;
+          }
+        } else {
+          const curCh = schedChorusIdx + 1;
+          const reqCh = circleChorusesPerKey;
+          modeNote = curCh >= reqCh
+            ? `✓ ${recKeyId} Major Clean (${curCh}/${reqCh} • ${res.score}%) — ${advTxt}`
+            : `✓ ${recKeyId} Major — Chorus ${curCh}/${reqCh} Clean (${res.score}%)`;
+        }
+      } else {
+        const timeDone = (schedKeyElapsedSec + 2.5) >= (circleMinutesPerKey * 60 - 0.05);
+        modeNote = timeDone
+          ? `✓ ${recKeyId} Major Passed (${res.score}%) — ${advTxt}`
+          : `✓ ${recKeyId} Major Clean (${res.score}%) • Time left in key: ${formatTimer(uiRemSecInKey)}`;
+      }
+    } else {
+      modeNote = `✓ CLEAN CHORUS (${res.score}% >= ${autoJudgeThreshold}%) — Clean Rep (+1) logged!`;
+    }
     sumEl.textContent = modeNote;
   } else {
     sumEl.className = 'judge-summary-text fail';
-    const holdHint = (practiceLoopMode === 'circle' && autoJudgeHoldKey) ? ` • Repeating ${recKeyId} Major` : '';
+    let holdHint = '';
+    if (practiceLoopMode === 'circle' && autoJudgeHoldKey) {
+      holdHint = (circleUnitMode === 'chorus' && circleChorusesPerKey > 1)
+        ? ` • Clean Choruses: ${cleanChorusesInKey}/${circleChorusesPerKey} in ${recKeyId} Major`
+        : ` • Repeating ${recKeyId} Major`;
+    }
     sumEl.textContent = `${res.summary}${holdHint}`;
   }
 }
@@ -3244,10 +3613,41 @@ function evaluateActiveChorus(rec) {
       renderJudgeScorecard(res, rec.keyId);
 
       if (practiceLoopMode === 'single') {
-        markCleanRep();
+        markCleanRep(true);
       } else {
-        // Subtle confirmation chime in Circle mode & check if at goalBpm
+        // If scheduler already crossed chorus boundary while Python was grading, advance key deterministically now
+        if (rec.boundaryResolved && isPlaying && autoJudgeEnabled && autoJudgeHoldKey && !metroOnlyMode && rec.keyId === schedOrder[schedKeyIdx]) {
+          cleanChorusesInKey++;
+          const shouldAdvanceLate = (circleUnitMode === 'chorus')
+            ? (cleanChorusesInKey >= circleChorusesPerKey)
+            : (schedKeyElapsedSec >= circleMinutesPerKey * 60 - 0.05);
+          if (shouldAdvanceLate) {
+            skipToNextKey();
+            if (circleBreathBar) {
+              schedPhase = 'breath';
+              schedBreathSub = 0;
+            }
+            const newKeyId = schedOrder[schedKeyIdx];
+            if (newKeyId && newKeyId !== currentKeyId) {
+              currentKeyId = newKeyId;
+              buildBlockEvents();
+              renderAll();
+            }
+          }
+        }
+        // Subtle confirmation chime in Circle mode & award Clean Rep / Verified Graduation at >= goalBpm!
         playArchtopNote(76, audioCtx.currentTime, 0.20, 0.16);
+        const b = getBlockObj();
+        if (bpm >= b.goalBpm) {
+          cleanReps = Math.min(3, cleanReps + 1);
+          const cur = getBlockProgress(b.id);
+          const earnedGrad = cur.graduated || cleanReps >= 3;
+          saveBlockProgress(b.id, bpm, cleanReps, earnedGrad);
+          renderRepDots();
+          renderGradStatus();
+          renderBlockTabs();
+          renderTopDrillSelect();
+        }
       }
     } else {
       rec.gateDecision = 'fail';
@@ -3266,6 +3666,10 @@ function evaluateActiveChorus(rec) {
           autoFailStreak = 0;
           setBpm(Math.max(45, bpm - 5));
         }
+      } else if (cleanReps > 0 && !getBlockProgress(getBlockObj().id).graduated) {
+        cleanReps = 0;
+        renderRepDots();
+        renderGradStatus();
       }
     }
   }).catch(() => {});
@@ -3279,24 +3683,58 @@ window.calibrateLatency = function() {
   const runCalibSequence = () => {
     isCalibrating = true;
     const sumEl = document.getElementById('judge-summary-text');
-    sumEl.className = 'judge-summary-text fail';
-    sumEl.textContent = '🎯 GET READY: Chuck a muted guitar string right on beats 1 – 2 – 3 – 4!';
+    const bannerEl = document.getElementById('countin-banner');
 
-    const startT = audioCtx.currentTime + 0.85;
+    const startT = audioCtx.currentTime + 0.45;
     const step = 0.65; // ~92 BPM comfortable quarter notes
-    const clickTimes = [startT, startT + step, startT + 2 * step, startT + 3 * step];
+    // 8 ticks total: Ticks 0..3 = Prep Countdown (Red 4..1), Ticks 4..7 = Measured Muted Strums (Green 1..4)
+    const allClicks = Array.from({ length: 8 }, (_, idx) => startT + idx * step);
+    const strumClicks = allClicks.slice(4, 8);
 
-    clickTimes.forEach((ct, idx) => {
-      playSoftJazzClick(ct, idx === 1 || idx === 3, idx === 0, true);
+    sumEl.className = 'judge-summary-text calib-prep-red';
+    sumEl.textContent = '🔴 GET READY (PREP — DO NOT PLAY YET): 4 … 3 … 2 … 1';
+    if (bannerEl) {
+      bannerEl.className = 'countin-banner visible calib-prep-red';
+      bannerEl.textContent = '🔴 CALIBRATION PREP (DO NOT PLAY):  4';
+    }
+
+    allClicks.forEach((ct, idx) => {
+      const beatInBar = idx % 4;
+      const isStrumBar = idx >= 4;
+      playSoftJazzClick(ct, beatInBar === 1 || beatInBar === 3, beatInBar === 0, !isStrumBar);
       const delayMs = Math.max(0, (ct - audioCtx.currentTime) * 1000);
-      setTimeout(() => renderBeatPads(idx + 1), delayMs);
+      setTimeout(() => {
+        if (!isCalibrating) return;
+        renderBeatPads(beatInBar + 1);
+        if (!isStrumBar) {
+          const countdownNum = 4 - beatInBar;
+          sumEl.className = 'judge-summary-text calib-prep-red';
+          sumEl.textContent = `🔴 GET READY (PREP — DO NOT PLAY):  ${countdownNum} … (Strum on next bar!)`;
+          if (bannerEl) {
+            bannerEl.className = 'countin-banner visible calib-prep-red';
+            bannerEl.textContent = `🔴 PREP COUNTDOWN (HANDS READY — DO NOT PLAY):   ${countdownNum}`;
+          }
+        } else {
+          const strumNum = beatInBar + 1;
+          sumEl.className = 'judge-summary-text calib-strum-green';
+          sumEl.textContent = `🟢 CHUCK MUTED STRINGS NOW:  ${strumNum} / 4 !`;
+          if (bannerEl) {
+            bannerEl.className = 'countin-banner visible calib-strum-green';
+            bannerEl.textContent = `🟢 STRUM MUTED BEAT NOW:   ${strumNum}  /  4 !`;
+          }
+        }
+      }, delayMs);
     });
 
-    const finishDelayMs = Math.max(200, (clickTimes[3] + 0.32 - audioCtx.currentTime) * 1000);
+    const finishDelayMs = Math.max(200, (strumClicks[3] + 0.34 - audioCtx.currentTime) * 1000);
     setTimeout(() => {
       renderBeatPads(0);
+      if (bannerEl) {
+        bannerEl.className = 'countin-banner';
+        bannerEl.textContent = '';
+      }
       const nowT = audioCtx.currentTime;
-      const agos = clickTimes.map(ct => Math.max(0.05, nowT - ct));
+      const agos = strumClicks.map(ct => Math.max(0.05, nowT - ct));
       window.pywebview.api.calibrate_guitar_latency(agos).then(res => {
         isCalibrating = false;
         if (res && res.ok) {
@@ -3307,7 +3745,7 @@ window.calibrateLatency = function() {
           sumEl.textContent = `✓ Calibrated input latency: ${res.latency_ms} ms (${res.hits_detected}/4 strums locked).`;
         } else {
           sumEl.className = 'judge-summary-text fail';
-          sumEl.textContent = `⚠ Calibration: ${(res && res.error) ? res.error : 'Try strumming louder on 1-2-3-4.'}`;
+          sumEl.textContent = `⚠ Calibration: ${(res && res.error) ? res.error : 'Try strumming louder on the 4 green beats.'}`;
         }
       }).catch(() => { isCalibrating = false; });
     }, finishDelayMs);
@@ -3363,7 +3801,7 @@ function buildInstantLocalAnswer(kind) {
     ).join('\n');
     return `🎸 **${curName}** (${k.id} Major, Bar ${activeBarIdx + 1}) Voicing Breakdown:\n` +
       `Tab Grip (6→1): ${curObj.shapeText}\n` +
-      `Voicing Family: ${getShapeBadgeLabel(lay, k)}\n\n` +
+      `Voicing & Inversion: ${curObj.voicingDetail || getShapeBadgeLabel(lay, k)}\n\n` +
       `Voice Construction:\n${lines}\n\n` +
       `Flesh-mute the (×) strings lightly with your fretting fingers to keep the low register clean and punchy.`;
   }
@@ -3569,6 +4007,8 @@ document.getElementById('ai-input').addEventListener('keydown', (e) => {
 window.addEventListener('keydown', (e) => {
   if (e.code === 'Escape') {
     document.getElementById('roadmap-backdrop').classList.remove('open');
+    const helpBd = document.getElementById('help-backdrop');
+    if (helpBd) helpBd.classList.remove('open');
     document.getElementById('ai-drawer').classList.remove('open');
     return;
   }
@@ -3582,10 +4022,11 @@ window.addEventListener('keydown', (e) => {
   else if (e.code === 'KeyJ') { e.preventDefault(); toggleAutoJudge(); }
   else if (e.code === 'KeyR') { e.preventDefault(); toggleRoadmapModal(); }
   else if (e.code === 'KeyA') { e.preventDefault(); toggleAiDrawer(); }
+  else if (e.code === 'KeyH' || e.key === '?') { e.preventDefault(); toggleHelpModal(); }
   else if (e.code === 'KeyM') { e.preventDefault(); toggleMetroOnly(); }
   else if (e.code === 'KeyC') { e.preventDefault(); setPracticeLoopMode(practiceLoopMode === 'circle' ? 'single' : 'circle'); }
   else if (e.code === 'KeyN') { e.preventDefault(); skipToNextKey(); }
-  else if (e.code === 'Enter') { e.preventDefault(); markCleanRep(); }
+  else if (e.code === 'Enter') { e.preventDefault(); markCleanRep(false); }
   else if (e.code === 'Backspace') { e.preventDefault(); markStumble(); }
   else if (e.code === 'ArrowUp') { e.preventDefault(); adjustBpm(5); }
   else if (e.code === 'ArrowDown') { e.preventDefault(); adjustBpm(-5); }
@@ -3700,8 +4141,82 @@ function applyHydratedState(data) {
   updateAiContextBar();
 }
 
+window.togglePanelCollapse = function(panelId, forceState) {
+  const el = document.getElementById(panelId);
+  if (!el) return;
+  const shouldCollapse = typeof forceState === 'boolean'
+    ? forceState
+    : !el.classList.contains('panel-collapsed');
+  el.classList.toggle('panel-collapsed', shouldCollapse);
+  try {
+    const saved = JSON.parse(localStorage.getItem('jazzStudio_collapsedPanels_v2') || '{}');
+    saved[panelId] = shouldCollapse;
+    localStorage.setItem('jazzStudio_collapsedPanels_v2', JSON.stringify(saved));
+  } catch (_) {}
+};
+
+function restoreCollapsedPanels() {
+  try {
+    const raw = localStorage.getItem('jazzStudio_collapsedPanels_v2');
+    if (!raw) return;
+    const saved = JSON.parse(raw);
+    Object.entries(saved).forEach(([id, isCollapsed]) => {
+      const el = document.getElementById(id);
+      if (el) el.classList.toggle('panel-collapsed', Boolean(isCollapsed));
+    });
+  } catch (_) {}
+}
+
+const DEFAULT_PANEL_ORDER = [
+  'top-header-panel',
+  'circle-panel',
+  'judge-panel',
+  'left-deck-card',
+  'progression-deck-card',
+  'right-deck-card',
+  'fretboard-section',
+  'strip-panel',
+];
+
+function getPanelOrder() {
+  try {
+    const raw = localStorage.getItem('jazzStudio_panelOrder');
+    if (raw) {
+      const parsed = JSON.parse(raw);
+      if (Array.isArray(parsed) && parsed.length === DEFAULT_PANEL_ORDER.length) {
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return [...DEFAULT_PANEL_ORDER];
+}
+
+function applyPanelOrder() {
+  const order = getPanelOrder();
+  order.forEach((id, idx) => {
+    const el = document.getElementById(id);
+    if (el) el.style.setProperty('--panel-order', String(idx + 1));
+  });
+}
+
+window.movePanelOrder = function(panelId, dir) {
+  const order = getPanelOrder();
+  const idx = order.indexOf(panelId);
+  const nextIdx = idx + dir;
+  if (idx < 0 || nextIdx < 0 || nextIdx >= order.length) return;
+  const tmp = order[idx];
+  order[idx] = order[nextIdx];
+  order[nextIdx] = tmp;
+  try {
+    localStorage.setItem('jazzStudio_panelOrder', JSON.stringify(order));
+  } catch (_) {}
+  applyPanelOrder();
+};
+
 rebuildUiCirclePreview();
 applyHydratedState(loadLocalStore());
+restoreCollapsedPanels();
+applyPanelOrder();
 buildBlockEvents();
 renderAll();
 

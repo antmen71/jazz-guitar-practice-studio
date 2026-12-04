@@ -7,3 +7,10 @@ dist/
 installer_output/
 backups/
 JazzGuitarPracticeStudio.exe
+android/.gradle/
+android/build/
+android/app/build/
+android/local.properties
+android/keystore/
+android/.jdk17/
+android/.gradle-dist/

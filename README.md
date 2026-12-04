@@ -13,10 +13,11 @@ Download and run directly on **Windows 10 / Windows 11 (64-bit)** from [**GitHub
 - 💿 **[JazzGuitarPracticeStudio_Setup_v1.2.0.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Setup_v1.2.0.exe)** — **Recommended Windows Installer** (creates Start Menu & optional Desktop shortcuts, English & Turkish setup wizard, clean uninstaller; stores user progress safely in `%LOCALAPPDATA%\JazzGuitarPracticeStudio`).
 - 🚀 **[JazzGuitarPracticeStudio_Portable_v1.2.0_win64.exe](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Portable_v1.2.0_win64.exe)** — **Single-File Portable `.exe`** (no installation, zero external `_internal` DLL folder, immune to Windows 10 `.zip` Mark-of-the-Web blocking; also available wrapped as **[JazzGuitarPracticeStudio_Portable_v1.2.0_win64.zip](https://github.com/antmen71/jazz-guitar-practice-studio/releases/download/v1.2.0/JazzGuitarPracticeStudio_Portable_v1.2.0_win64.zip)**).
 
-### What's New in v1.2.0
-- **Streamlined, Non-Daunting Studio Deck:** High-contrast solid section frames, always-visible **12-Key Circle & Position Map** on the left, **4-Bar ii–V–I Progression** + direct **Tap / BPM / Clean Rep / Play** transport right above the Interactive Fretboard, and collapsible **`Loop Options ▼`**, **`Mixer & Beats ▼`**, and **`Drill Info ▼`** drawers.
-- **One-Click `📱 9:16` Portrait Mode:** Resizes into a scroll-aligned vertical stage showing 4-Bar Chords, Tempo/Play, and the Focus-Zoomed 6-String Fretboard together in one frame.
-- **Windows 10 Portable Hardening:** Single-file Portable `.exe` with automatic Mark-of-the-Web (`:Zone.Identifier`) unblocking and browser-app fallback.
+### What's New in v1.2.1
+- **Dynamic Per-Chord Voicing & Inversion Readout:** Displays exact Drop structure (`Drop-2`, `Drop-3`, `5th-Str Dom9`, `6th-Str Dom13`), inversion (`Root Pos`, `2nd Inv`), low-to-high voice formula, and string set per bar on both the Fretboard badge and `BAR 1–4` cards.
+- **Distinct Fretboard Maps Across All 4 Blocks & Gap-Free Scale Boxes:** Dedicated 4-note chord grips (`Block 1`), pure 4-note 7th arpeggios (`Block 2`), full 7-note contiguous modal boxes (`Block 3`), and enlarged Gold `3rd & 7th` Guide-Tone solo target rings (`Block 4`).
+- **Auto-Judge Pro Upgrades:** **8-tick Latency Calibration** (`🔴 4-beat red prep countdown → 🟢 4-beat green muted strum`), **DAW / Cubase ASIO lock detection + `🔄 Reconnect`**, **Multi-Chorus Circle progress**, and **Strict Auto-Judge-Verified Graduation (`🏆`)**.
+- **Built-In User Guide (`❓ Help (H)` & [HELP.md](HELP.md)):** Full in-app reference for `Neck:` zones (`Slide`, `Central Zone`, `Lower Comping Zone`), Drop-2 / Drop-3 rules, and DAW / ASIO audio setup.
 
 ---
 
