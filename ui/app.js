@@ -4232,3 +4232,10 @@ window.addEventListener('pywebviewready', () => {
     }).catch(() => {});
   }
 });
+
+// Register PWA service worker when hosted over HTTPS/localhost (not file:// or pywebview local bridge)
+if ('serviceWorker' in navigator && location.protocol.startsWith('http') && !window.pywebview) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('./sw.js').catch(() => {});
+  });
+}
